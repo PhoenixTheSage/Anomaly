@@ -69,6 +69,7 @@ public static class RenderHost
         else if (IsVulkan)
             SetStatus("Renderer: Vulkan | " + Summary() + " | guest listener " + (listenersAttached ? "attached" : "missing"));
         PullScene();
+        ExposureLog.Update();
     }
 
     public static void Dispose()

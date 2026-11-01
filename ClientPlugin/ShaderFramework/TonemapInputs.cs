@@ -1,5 +1,8 @@
 using System;
+using System.Diagnostics;
 using ClientPlugin.Buffers;
+using SharpDX.Direct3D11;
+using SharpDX.DXGI;
 using VRage.Render11.Common;
 using VRage.Render11.Resources;
 using VRage.Render11.Resources.Textures;
@@ -58,6 +61,30 @@ public static class TonemapInputs
         }
     }
 
+    // Auto-exposure diagnostic: Keen's 1x1 avgLuminance texel (x desired, y adapted log2 stops, as EyeAdaptation
+    // writes it) is copied into a staging ring while Exposure is being read, and mapped a ring length later so the
+    // map does not wait on the GPU. Reading Exposure keeps the copies armed for a few seconds.
+    const int ExposureRing = 4;
+    static readonly Texture2D[] exposureStaging = new Texture2D[ExposureRing];
+    static readonly bool[] exposurePending = new bool[ExposureRing];
+    static int exposureSlot;
+    static long exposureArmedUntil;
+    static float[] exposure;
+    static string lastExposureError;
+
+    /// <summary>Diagnostics: [desired, adapted] Keen auto-exposure in log2 stops from a few frames ago; null until read back.</summary>
+    public static float[] Exposure
+    {
+        get
+        {
+            lock (Gate)
+            {
+                exposureArmedUntil = Stopwatch.GetTimestamp() + Stopwatch.Frequency * 3;
+                return exposure;
+            }
+        }
+    }
+
     /// <summary>MyCommon.FrameTime in seconds; the portable RenderClock forwards here on DX11.</summary>
     public static double FrameSeconds => MyCommon.FrameTime.Seconds;
 
@@ -88,6 +115,61 @@ public static class TonemapInputs
         BufferCatalog.SetKeen(AvgLuminance, avgLum);
         BufferCatalog.SetKeen(Bloom, bloom);
         BufferCatalog.SetKeen(Dirt, ResolveDirt(dirtTexture));
+        ReadExposure(avgLum);
+    }
+
+    static void ReadExposure(object avgLum)
+    {
+        long armedUntil;
+        lock (Gate) armedUntil = exposureArmedUntil;
+        if (Stopwatch.GetTimestamp() > armedUntil)
+            return;
+        var rc = MyRender11.RC;
+        if (!((avgLum as IResource)?.Resource is Texture2D source) || rc == null || !rc.IsInitialized)
+            return;
+        try
+        {
+            var context = rc.DeviceContext;
+            int slot = exposureSlot;
+            exposureSlot = (slot + 1) % ExposureRing;
+            var staging = exposureStaging[slot];
+            if (exposurePending[slot] && staging != null)
+            {
+                var box = context.MapSubresource(staging, 0, MapMode.Read, SharpDX.Direct3D11.MapFlags.None);
+                try
+                {
+                    var values = new float[2];
+                    System.Runtime.InteropServices.Marshal.Copy(box.DataPointer, values, 0, 2);
+                    lock (Gate) exposure = values;
+                }
+                finally
+                {
+                    context.UnmapSubresource(staging, 0);
+                }
+                exposurePending[slot] = false;
+            }
+
+            var desc = source.Description;
+            if (desc.Format != Format.R32G32_Float)
+                throw new InvalidOperationException("avgLuminance is " + desc.Format + ", expected R32G32_Float");
+            if (staging == null)
+            {
+                desc.Width = desc.Height = 1; desc.MipLevels = 1; desc.ArraySize = 1;
+                desc.Usage = ResourceUsage.Staging; desc.CpuAccessFlags = CpuAccessFlags.Read;
+                desc.BindFlags = BindFlags.None; desc.OptionFlags = ResourceOptionFlags.None;
+                desc.SampleDescription = new SampleDescription(1, 0);
+                staging = exposureStaging[slot] = new Texture2D(MyRender11.DeviceInstance, desc);
+            }
+            context.CopySubresourceRegion(source, 0, new ResourceRegion(0, 0, 0, 1, 1, 1), staging, 0);
+            exposurePending[slot] = true;
+        }
+        catch (Exception e)
+        {
+            if (lastExposureError == e.Message)
+                return;
+            lastExposureError = e.Message;
+            MyLog.Default.WriteLine("Anomaly exposure readback: " + e.Message);
+        }
     }
 
     static object ResolveDirt(string dirtTexture)

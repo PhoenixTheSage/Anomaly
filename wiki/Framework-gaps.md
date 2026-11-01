@@ -1,5 +1,150 @@
 # Framework gaps
 
+## Vulkan frame callbacks on SE-Vulkan's build thread (2026-10-28, opt-in, contract proposal)
+
+SE-Vulkan's frame split (Phase 4 milestone 6, `SE_VULKAN_FRAME_SPLIT=1`, opt-in)
+builds frame N on a dedicated thread, "Vulkan frame build", while the game's
+render thread runs message intake and the scene update for frame N+1.
+
+**What moves to the build thread** (every frame, consistently):
+- `RaiseScene`;
+- `RaisePreparation`;
+- `RaiseFrame`, including guest compilation and pass submission;
+- the guest bridge reads that run inside these callbacks (`GuestBridge.*`
+  scene, light and depth captures).
+
+**What stays on the render thread:** message intake and particles, so
+Anomaly's message-side hooks are unchanged.
+
+**DX11 is unchanged.** Its frame belongs to the game's `MyRender11` on the
+render thread, so the asymmetry is Vulkan-only and opt-in.
+
+**What this needs from Anomaly:**
+- **Callbacks must not assume the game render thread.** They must not use
+  thread-affine game state, such as `MyRender11` statics,
+  `MyRenderProxy.RenderThread` identity checks, or `[ThreadStatic]` state
+  shared with message hooks. They must not expect message-side writes to
+  appear in the same callback.
+- **Message-side state the callbacks read** (settings pushed from Rich HUD or
+  terminal config, pack registration) should be latched once per frame. Do not
+  read it live: under the split, message intake for frame N+1 runs
+  concurrently with frame N's callbacks.
+- **Proposed contract:** all of a frame's callbacks run on one thread, in
+  order (scene, preparation, frame), not necessarily the game render thread.
+  Frames never overlap each other. Anomaly may assume one callback thread per
+  frame, not a fixed thread for the session.
+
+**Status:**
+- SE-Vulkan side implemented. Gates with the split on, including the user's
+  plugin set, are pending (SE-Vulkan plan, milestone 7).
+- Anomaly audit of thread-affine state in the callback paths: core done
+  (2026-10-29). The core reads game state only through
+  `UpdateFromGameThread` snapshots (`LocalCharacter`, `PlanetAtmosphere`,
+  `VolumetricInteriorSnapshot`), copies them under locks, and has no
+  `[ThreadStatic]` state. Pack code that Anomaly invokes from the callbacks
+  still runs on the build thread under the split. That covers volume interval
+  callbacks (VolumetricClouds `SetNearInterval`), portable-pass callbacks and
+  RayScene completions. Of the packs, only HdrRender reads `MyRender11`
+  (`AnomalyHook.WriteUniforms`), and only on the DX11 path. Pack audit: open.
+
+### Two build stages: a frame's callbacks span two threads (2026-10-30, opt-in)
+
+SE-Vulkan's Plan 3 milestone 5 (`SE_VULKAN_BUILD_STAGES=2`, on top of the
+split, opt-in) splits the build in two:
+- **Stage A ("Vulkan frame build")** runs `RaiseScene` and `RaisePreparation`
+  for frame N+1.
+- **Stage B ("Vulkan frame launch")** runs `RaiseFrame` for frame N.
+
+**Never concurrent.** SE-Vulkan excludes stage A's scene and preparation
+callbacks from stage B's open frame, which contains `RaiseFrame`. So guest
+callbacks never run at the same time, but one frame's callbacks run on two
+threads.
+
+**Interleaved.** Callbacks of consecutive frames can interleave:
+scene(N+1) and preparation(N+1) may run before frame(N).
+
+**What this needs from Anomaly:**
+- **Per-frame state handed from preparation to the frame callback** (pass
+  constants, pack uniforms, RayScene requests) must be keyed by frame, or
+  double-buffered. A single "current frame" slot can be overwritten by frame
+  N+1's preparation before frame N's `RaiseFrame` reads it.
+- **No `[ThreadStatic]` state** shared between the preparation and frame
+  callbacks.
+- **Proposed contract (revised):**
+  - Callbacks never overlap, and each kind runs in frame order.
+  - Scene and preparation of frame N+1 may precede the frame callback of
+    frame N.
+  - Callbacks may run on different threads.
+  - The bridge could pass a frame index to each callback so Anomaly can key
+    its per-frame state.
+
+**DX11 is unchanged.** The asymmetry is Vulkan-only and opt-in.
+
+**Status:**
+- **SE-Vulkan side:** implemented and opt-in, default off. Measured 4.34–4.40
+  ms against 4.53–4.69 ms for the split (SE-Vulkan attribution doc, batch
+  113).
+- **The user's plugin set with two stages:** not yet verified. Harness runs
+  stall in Pulsar before the game starts.
+- **Anomaly work:** audit the preparation-to-frame hand-offs, and add
+  frame-keyed state where needed.
+
+## SE-Vulkan performance changes vs. the guest bus (2026-10-29 audit)
+
+This audit checks SE-Vulkan commits 26862d2..339a94b against the host contract
+in `Docs/Vulkan.md`. Those commits add the decoupled present, the present from
+the compute family, GPU light tiles, the spot scissor, CSM copies recorded on a
+worker, async OLD-cell emission and the opt-in async submit. Pixel output for
+packs is unchanged. The audit found three gaps; two are fixed in SE-Vulkan
+(2026-10-29, after 9522139) and `displayColor` stays open:
+
+- **Display bit 64 (low latency) under the decoupled present — fixed.**
+  `decoupled_ready()` now excludes bit 64 as it does bit 2, so low latency
+  presents directly; the HWND smoke test switches bit 64 on and off with clean
+  validation. HdrRender maps
+  `LowLatencyMode` to bit 64; DX11 sets `MaximumFrameLatency` 1. The renderer
+  waits for the previous frame's GPU work, but the decoupled present
+  (`SE_VULKAN_DECOUPLED_PRESENT`, default on) queues up to two copy-and-present
+  tasks on its worker. Presented latency is no longer bounded to one frame.
+  Frame generation (bit 2) already turns the decoupled present off.
+  **Fix (SE-Vulkan):** treat bit 64 like bit 2 in `decoupled_ready()`, or wait
+  for the previous slot's copy value when bit 64 is set. **Contract (Anomaly):**
+  state in `Docs/Vulkan.md` that bit 64 means at most one frame queued for
+  presentation.
+- **`displayColor` cannot be sampled on Vulkan.** `GuestColor` catalogs
+  `displayColor` as guest id `0xFFFF000000000007`. The renderer resolves it to
+  the frame's own color target: the swapchain image before, the per-slot
+  decoupled output image now. Neither has `SAMPLED` usage, and both are being
+  rendered into while AfterUpscale packets run. No pack binds it today.
+  **Fix:** snapshot it the way `kGuestUpscale` is snapshotted
+  (`guest_copy_source`), or leave the alias unpublished on Vulkan and refuse
+  it through `RendererRoute`.
+- **t11 tile lists for guest compute — fixed.** The tile barriers now include
+  the compute stage (`light_tiles.inc`); WorldPassGpuTests and
+  SceneSubmissionGpuTests pass with synchronization validation. GPU light tiles are now on by default
+  (`SE_VULKAN_LIGHT_TILES`), so t11 carries the stock PrepareLights tile lists,
+  as DX11 does; the all-lights list stays the fallback. Both layouts use
+  `point_tile_capacity()`. The barrier after the tile dispatch covers fragment
+  and transfer reads only. A non-extended guest compute packet at marks 1–4
+  that binds t11 is allowed by the contract but has no dependency on the
+  dispatch. No pack binds it today. **Fix (SE-Vulkan):** add
+  `COMPUTE_SHADER` to that barrier's destination stages (`light_tiles.inc`).
+
+Checked and unchanged for packs:
+
+- **Spot scissor.** DX11 draws spots with a cone proxy mesh. The Vulkan scissor
+  is the rectangle around the cone, so injected spot shaders lose no pixels
+  that DX11 would draw.
+- **CSM copies, settle hold, OLD-cell emission.** CSM copies keep the same
+  content and order, and the guest bus does not sample the CSM. The 30-frame
+  shadow settle draws the same final depth. Async OLD-cell emission is joined
+  before any later native call.
+- **Present from the compute family.** The output image changes queue family
+  only after AfterUpscale and the HUD. HDR output images use the swapchain
+  format (FP16).
+- **Async submit (opt-in).** `immediate()` drains the submit FIFO first, so
+  guest readbacks and offscreen replays stay ordered.
+
 ## Dual-renderer plugin audit — remaining consumer blockers (2026-10-23)
 
 These are function-level deferrals, not a claim of plugin parity. Existing

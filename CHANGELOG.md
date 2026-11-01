@@ -2,6 +2,15 @@
 
 Anomaly uses semantic versioning. The project began at `1.0.0`; the lineage below is reconstructed from repository history so the current version reflects shipped capability rather than the inherited SE-DLSS version.
 
+## 1.16.0 — 2026-11-01
+
+- Add portable RenderClock.Exposure diagnostics for desired/adapted auto-exposure, a delayed DX11 staging readback ring and opt-in once-per-second ANOMALY_EXPOSURE_LOG output for renderer comparisons.
+- Add DisplayServices.SetHdrBillboards for Vulkan emissive billboard gain and replay it after restoration, sharing HdrRender's LDR intensity setting while DX11 retains its companion path.
+- Keep Display-policy grading at scene resolution before upscaling, fixing the squeezed output caused by using output-sized uniforms.
+- Fix the Vulkan main-menu volume-registry deadlock, publish the absolute camera through SceneView and cache bridge reflection/pass ordering once per frame.
+- Document opt-in split/two-stage callback threading, interleaved frame-state requirements, low-latency presentation semantics and remaining displayColor sampling limitations.
+- Align core, DX11 companion and Pulsar source-build assembly versions.
+
 ## 1.15.1 — 2026-10-24
 
 - Move ShaderStages into Backend so Pulsar's manifest-based source build includes it and Anomaly can load; preserve the DX11 companion's explicit inclusion.

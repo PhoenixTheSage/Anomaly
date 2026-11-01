@@ -467,6 +467,19 @@ public static class DisplayServices
 
     static float[] hdrUi;
     static float hdrScreenshot;
+    static float hdrBillboards = 1;
+
+    /// <summary>
+    /// Emissive LDR billboard gain on Vulkan while an HDR display tenant grades (billboards whose producer set
+    /// ColorIntensity above 1), matching HdrRender's DX11 LdrIntensity lift. PostPP billboards (Rich HUD) follow
+    /// <see cref="SetHdrUi"/>. 1 disables. DX11 tenants scale Keen's billboards themselves.
+    /// </summary>
+    public static void SetHdrBillboards(float ldrIntensity)
+    {
+        float value = ldrIntensity > 1 ? Math.Min(ldrIntensity, 64f) : 1;
+        lock (Gate) { if (hdrBillboards == value) return; hdrBillboards = value; }
+        if (RendererRoute.UseGuestImages) GuestBridgeClient.SetHdrBillboards(value);
+    }
 
     /// <summary>
     /// Renderer display state on Vulkan; null on DX11, where display tenants read DXGI themselves. The monitor
@@ -511,6 +524,9 @@ public static class DisplayServices
         float screenshot;
         lock (Gate) screenshot = hdrScreenshot;
         if (screenshot > 0 && RendererRoute.UseGuestImages) GuestBridgeClient.SetHdrScreenshot(screenshot);
+        float billboards;
+        lock (Gate) billboards = hdrBillboards;
+        if (billboards > 1 && RendererRoute.UseGuestImages) GuestBridgeClient.SetHdrBillboards(billboards);
     }
 
     static void Push(bool force)
@@ -610,6 +626,14 @@ public static class TonemapInputs
 /// </summary>
 public static class RenderClock
 {
+    /// <summary>
+    /// Diagnostics: [desired, adapted] Keen auto-exposure in log2 stops (tonemapping scales by exp2 of adapted) from a
+    /// recent completed frame, read the same way on DX11 and Vulkan; null until a frame was read back.
+    /// </summary>
+    public static float[] Exposure =>
+        GuestColor.Open ? GuestBridgeClient.Exposure()
+        : RenderHost.IsDx11 ? Dx11Call.Get("ClientPlugin.Shaders.TonemapInputs", "Exposure") as float[] : null;
+
     public static double FrameSeconds =>
         GuestColor.Open ? GuestBridgeClient.FrameSeconds()
         : RenderHost.IsDx11 && Dx11Call.Get("ClientPlugin.Shaders.TonemapInputs", "FrameSeconds") is double seconds ? seconds : 0;

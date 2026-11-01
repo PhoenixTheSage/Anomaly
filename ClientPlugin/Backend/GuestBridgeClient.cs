@@ -611,7 +611,9 @@ static class GuestBridgeClient
     internal static object TenantSession() => Call("TenantSession");
     internal static void SetHdrUi(float paperWhite, float shoulder, float peak) => Call("SetHdrUi", paperWhite, shoulder, peak);
     internal static void SetHdrScreenshot(float paperWhiteNits) => Call("SetHdrScreenshot", paperWhiteNits);
+    internal static void SetHdrBillboards(float ldrIntensity) => Call("SetHdrBillboards", ldrIntensity);
     internal static float[] DisplayInfo() => Call("DisplayInfo") as float[];
+    internal static float[] Exposure() => Call("Exposure") as float[];
     internal static double FrameSeconds() => Call("FrameSeconds") is double seconds ? seconds : 0;
     internal static ulong[] TonemapInputImages() => Call("TonemapInputImages") as ulong[];
 
@@ -621,7 +623,10 @@ static class GuestBridgeClient
     {
         int sceneW = Math.Max(SceneView.Width, 1);
         int sceneH = Math.Max(SceneView.Height, 1);
-        if(program!=null && program.Id!="anomaly.owned.HistoryCopy" && program.Mark==GuestMark.AfterUpscale && GuestFrame.Open)
+        // A Display-policy program grades at the tone position (render resolution, before any upscaler), so it
+        // keeps the scene size; at output size the merge squeezed the graded frame into the upscaler's input corner.
+        bool display = program != null && (program.Policy & 8) != 0;
+        if(program!=null && program.Id!="anomaly.owned.HistoryCopy" && program.Mark==GuestMark.AfterUpscale && !display && GuestFrame.Open)
         {
             sceneW=Math.Max(1,(int)GuestFrame.F32(332));sceneH=Math.Max(1,(int)GuestFrame.F32(336));
         }

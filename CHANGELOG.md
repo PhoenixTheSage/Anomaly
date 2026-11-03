@@ -2,6 +2,13 @@
 
 Anomaly uses semantic versioning. The project began at `1.0.0`; the lineage below is reconstructed from repository history so the current version reflects shipped capability rather than the inherited SE-DLSS version.
 
+## 1.17.0 — 2026-11-03
+
+- Add owner-scoped Reflex mode requests and diagnostics with shared frame identity and lifecycle hooks.
+- Integrate NVAPI sleep, markers and timing on DX11 and route Vulkan operations through SE-Vulkan, with device and frame epoch handling and generated output coverage.
+- Expose conditional colored terminal status notices and preserve glyph formatting across both renderers.
+- Document cross-renderer acceptance, Steam overlay and resize evidence, and remaining input-timing, visibility freshness and production tracking work.
+
 ## 1.16.0 — 2026-11-01
 
 - Add portable RenderClock.Exposure diagnostics for desired/adapted auto-exposure, a delayed DX11 staging readback ring and opt-in once-per-second ANOMALY_EXPOSURE_LOG output for renderer comparisons.

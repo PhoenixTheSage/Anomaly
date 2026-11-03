@@ -52,6 +52,8 @@ public interface ITerminalConfigPage
     /// <see cref="Refresh"/>. Do not use <c>CustomValueGetter</c>.
     /// </summary>
     ITerminalConfigPage Label(string text, Func<string> get);
+    /// <summary>A colored notice, shown only when visible returns true. Evaluated at mount and Refresh.</summary>
+    ITerminalConfigPage StatusLine(string text, VRageMath.Color color, Func<bool> visible);
 
     ITerminalConfigPage Checkbox(string label, Func<bool> get, Action<bool> set, string description);
 

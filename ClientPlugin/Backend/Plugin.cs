@@ -5,15 +5,16 @@ using ClientPlugin.RichHud;
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Anomaly.Dx11")]
 
 #if !LOCAL_BUILD
-[assembly: AssemblyVersion("1.16.0.0")]
-[assembly: AssemblyFileVersion("1.16.0.0")]
+[assembly: AssemblyVersion("1.17.0.0")]
+[assembly: AssemblyFileVersion("1.17.0.0")]
 #endif
 
 namespace ClientPlugin;
 
 /// <summary>
 /// Pulsar entry. This assembly does not reference VRage.Render11 or SharpDX
-/// and does not patch Keen. <see cref="Backend.RenderHost"/> loads Anomaly.Dx11
+/// and installs only the shared Reflex game lifecycle hooks when requested.
+/// <see cref="Backend.RenderHost"/> loads Anomaly.Dx11
 /// only when the operational renderer is DX11.
 /// </summary>
 public sealed class Plugin : IPlugin

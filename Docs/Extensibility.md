@@ -1,4 +1,158 @@
+### Slice AI follow-up — NVIDIA Reflex lifecycle service (2026-11-02)
+
+Reflex runtime overlay gap (2026-11-03): SE-Reflex can feed the public shared Stats.Timing collector on DX11/Vulkan without renderer hooks. Current optional public diagnostic tuples expose simulation/render/present/GPU timestamps, but omit input-sample time; the shared Reflex admission path does not yet mark the actual hardware-input sample. The new display therefore labels simulation-to-GPU frame latency precisely and reports input latency unavailable. Concrete follow-up: Anomaly should own a versioned device-free timing snapshot with input-sample capability/validity and per-frame epoch/identity, dispatch INPUT_SAMPLE at the verified common game input-poll boundary on both backends, and expose its driver timestamp through optional versioned DX11/Vulkan endpoints without changing the existing 13-field v1 tuple. Missing markers must remain unavailable; simulation start must not silently substitute for an input event. Peripheral/display latency needs separate hardware telemetry and is not implied by this work.
+
+
+Matched Reflex/FG acceptance (2026-11-03): the full dual-backend integration now passes scoped settings/lifecycle, resize/minimization, failure recovery and device-recreation gates. Eight mirrored held-scene phases per backend retain 590 DX11 and 579 Vulkan driver reports, with actual generation in every FG-on On/Boost interval and constant counters when disabled. Vulkan validation remains enabled with zero observed errors. These private comparisons disabled Steam Vulkan overlay. The later Windows SDR replay below exercises it enabled. Focus differs, no Reflex-off baseline exists, and P0 clock observations do not establish an incremental Boost benefit. DX11 measurement/unload/exit completes but lacks final log closure. See SE-Reflex/Docs/LiveIntegration.md and TimingComparison.json. Shared presentation-state/refresh/owner-scoped limiter discovery remains proposed host work, not a dependent-plugin hook.
+
+
+Windows SDR Steam Vulkan overlay fix (2026-11-03). Diagnostic run f9682a0b4c72470b8a4e6b302e36d87a identifies the named SE-Vulkan swapchain image behind VUID-VkWriteDescriptorSet-descriptorType-00339 in Steam's present hook. SE-Vulkan now uses a storage-capable UNORM swapchain base format when the Windows Steam Vulkan layer is loaded and the surface, device and compatible sRGB view support it. Game rendering uses the sRGB attachment view. The overlay-enabled replay 8608315033f047128fa92171b538f0ea renders the Steam toast, observes custom FG, passes minimization/restoration and completes world unload and exit with zero observed validation errors. The prior overlay-disabled replay 50ddb966f7724865b3d9b052bc038770 remains a separate comparison. Actual Dispose/Init owner isolation and one-shot adapter-rejection recovery have separate dual-backend coverage.
+
+Remaining overlay coverage. Verify full panel opening and closing with a reliably delivered Steam shortcut and exercise HDR and Linux WSI separately. Surfaces that cannot offer storage usage or the compatible format pair retain the existing swapchain path. If Steam still requests storage there, capture the failing view and route that constraint to the layer owner.
+
+Resize follow-up (2026-11-03): DX11 actual Display resize/restore passes with native sleep/marker progress. Vulkan d366f5c403204b5cace4420383a172f0 resumes under fresh swapchain epochs but exposes two acquire/layout-transition WRITE_AFTER_READ hazards on first-use generated swapchain images. The generated pass now chains its transition source stage to the COLOR_ATTACHMENT_OUTPUT acquire wait, matching the ordinary frame path; isolated native gates and corrected full replay 764d71ba6014483cb204ebeb4be0e789 pass. The replay completes world/unload/disposal with zero observed validation errors, actual generated outputs after both size changes and advancing counters under fresh epochs. Both captures were inspected. The Reflex fixture now rejects nonzero/missing active Vulkan validation. The exercised resize/restore gate is closed; minimization, recreation and failure/recovery remain separate.
+
+Visible DX11 timing update (2026-11-03): run cbb2328fa46c432eb448e2a5a7d2c435 completes the isolated world/unload. All 95 observations are visible, 83 foreground and 90 have identified NVAPI timing reports. Recent custom FG overlaps active On/Boost in 52/18 samples; driver status reports low latency enabled and game sleep used in 61/18 samples. Hidden DX11 runs had no identified reports. The active backend is Dx11 despite the shared SE-Vulkan world name and a temporary requested-Vulkan/restart-required Display test. The fixture now explicitly records activeBackend and restores its original request. Vulkan optional revision-2 timing queries now have native/managed ABI and stale-epoch coverage; eight native gates, both 17-output traces and 102 managed/native checks per runtime pass with validation errors zero. Live Vulkan timing replay 5f0982fac0f34662a16b94f65c3896b3 completes world/unload/disposal with zero observed validation errors and 90 identified timing samples; recent FG overlaps active On/Boost in 42/18 samples. The revised fixture restores the original backend request after its Display test. Actual Reflex settings dropdown actions, rendered Off/Boost/On dialogs, request handoff, close-save/reload and reopened selection now pass on both backends (DX11 c2202643a4d749799dbb9cf2e95a365e; Vulkan d67b202c717447cdb0a1cc95a2fdaac1). Vulkan completes with zero observed validation errors. Effective Boost clocks, matched latency reduction and remaining lifecycle acceptance stay open. This supersedes the older general statement that DX11 driver readback remains Off. See SE-Reflex/Docs/LiveIntegration.md.
+
+Corrected live execution (2026-11-03): Vulkan replay 94d6a3f3a88647b1a838319b3d59547c completes world/unload/disposal with validation enabled/errors=0, 11,940 submits and 3,963 generated frames after the D32 history and per-image present-semaphore fixes. Recent generation overlaps active On/Boost in 40/18 exact-positive samples. DX11's ordinary SetLatencyMarker OOB route eliminates the native -1 failure; replay afffca9a727c4491ac5c38c8ae03f841 completes world/unload with recent generation overlapping active On/Boost in 50/18 samples. A preceding refresh-cap negative control has none. DX11 windowed refresh detection now queries its current containing output rather than the nominal fullscreen mode. This supports the exercised custom FG/Boost execution path, not a universal guarantee or measured latency reduction: driver low-latency readback still reports Off. Full driver timing/effective-mode and visible-window/settings acceptance remain open. See SE-Reflex/Docs/LiveIntegration.md.
+
+Anomaly improvement gap: packs still duplicate physical-output refresh and presentation-state discovery. Provide a renderer-neutral DisplayServices output-timing/presentation snapshot (refresh numerator/denominator, windowed/exclusive, VSync, visible/minimized/foreground; no raw device handles), owned by DX11/Vulkan hosts and consumed by SE-FG/Reflex. SE-FG currently uses its existing containing-output/desktop query because this common capability is absent. Keep the native driver status and timing APIs distinct from accepted configuration.
+
+Live FG follow-up (2026-11-03): private VSync-off Vulkan run 8baa84e09aa642af936053746deba06c observes actual generated frames alongside On/Boost admission but exposes depth/color copy and generated-present semaphore-reuse validation errors. Matching D32 depth history and acquired-image-indexed presentation semaphores are implemented; rebuilt native regression gates pass, and a full live replay is pending. Isolated DX11 OOB enum values 9..12 succeed via SetLatencyMarker on both runtimes, unlike the direct R565 async entry point. Production dispatch now uses the successful public marker route, with real game/FG replay still required. See SE-Reflex/Docs/LiveIntegration.md; this supersedes older statements that R565 availability is required. Driver timings/latency remain unverified.
+
+Live execution update (2026-11-03): private Legacy/net48 DX11 and Vulkan Creative runs now load the real Reflex/Anomaly/SE-FG plugins. DX11 installs actual game hooks and reaches admission, then retires after native error -1; diagnostic rerun identifies async OOB marker 9. Vulkan executes On/Boost/Off/rearm through a complete world exercise, unload and disposal, reaching 9,538 submitted frames with validation enabled and only zero errors observed. Both app-owned overview captures were inspected. Neither baseline observes FG generation; DX11 diagnostics identify VSync on in the private default config. The Reflex fixture now seeds private VSync off and adds native FG/driver status; that follow-up is pending. Driver latency reduction and full FG compatibility remain unproven. The net48 installation gap is closed by actual game execution, while native DX11 OOB failure remains open. See SE-Reflex/Docs/LiveIntegration.md for exact run IDs, evidence limits and reproduction. No player-profile deployment occurred.
+
+DX11 controller and SE-FG boundary connected in source (2026-11-03): the shared controller is now ReflexRendererController, used by both renderer bridges with separate binding-revision requirements. Anomaly.Dx11 owns a live D3D11 AddRef protected across input sleep/render markers; mode changes and retirement take a writer lease, and device teardown waits for readers before releasing only Anomaly's reference. An unconfigured/retired lease does not send Off on disposal. The NVAPI initialization reference is process-lived because other plugins' COM references are unknown. FullDraw begins the provisional render marker before D3D work; ProcessMessageQueue(bool) validates real queue reads; both actual SwapChain.Present sites close render submission after Present-prefix work and bracket the physical call. The Present finalizer closes the application output after SE-FG's postfix. SimpleDraw(bool), deferred state, screenshot/Ansel capture and minimized windows suspend admission; device teardown requests retirement while the live pointer remains valid. Cancellation attempts to close any started render/OOB region before mode Off; an actual native end-marker error still means abandoned telemetry, not a balanced-success claim. Non-stale native rejections stop retries until mode/device change, while ordinary cancellation and stale epochs can rearm.
+
+SE-FG now calls the optional Anomaly BeginGeneratedOutput/PresentGenerated extension around generated GPU work and its actual extra flip. Missing/mismatched/discovery/begin failures preserve normal FG, and Present fallback allows exactly one physical attempt. No Boost/FG exclusion is imposed. A resolved R565 entry point remains insufficient evidence: the prior isolated OOB render-start NVAPI_ERROR (-1) is unresolved; the live game may reject the path, in which case Reflex stops while FG/rendering continue. DX11 snapshot field 2 is adapter revision 1, not a Vulkan extension version. Configured state remains distinct from effective driver mode and measured latency.
+
+Evidence: 160 managed protocol/device-lease checks, 64 Harmony queue/controller checks, 36 DX11 boundary/optional-FG fixture checks per runtime, 60 Vulkan control checks per runtime and 14 installed-game queue checks per runtime pass. The actual installed DX11 methods and two Present replacements pass full Harmony installation on net10.0 (five checks); net48 passes six signature/transpiler checks, but standalone full installation runs renderer static initialization requiring the live game's platform. It remains a live acceptance item rather than a passed installation claim. The guarded Run-Dx11Native.ps1 passes real owned-device mode/sleep/marker/clear/present/status/retirement/stale-epoch/lifetime replay on both runtimes; driver low-latency readback remains Off. Anomaly and SE-FG build both targets with deployment disabled. Live DX11/Vulkan world rendering, real FG/repeated-output behavior, net48 installation, driver timings/latency, resize/minimization and shutdown acceptance remain open; nothing has been deployed. These current statements supersede older dated pending-adapter and false-availability notes below.
+
+Vulkan controller connected (2026-11-03): Anomaly's RenderHost now registers lifecycle API v2 only when the device advertises revision-3 attribution and all five native control/output/retirement exports exist. The controller configures On/Boost, sleeps before admitted hardware-input sampling, pairs simulation markers, freezes queue output tokens, and retires at a closed native-frame boundary for Off, loading cancellation, faults or shutdown. Mode changes apply before the next admitted sleep. Expected stale epochs can rearm without blacklisting a replacement. Callback identity plus admission generation prevents an old failed native call from suspending its successor; controller suspension is owner-scoped. After actual queue/billboard reads, a v2 validator checks provenance before FramePacket captures attribution. Rejection retains an explicit untracked native scope even if retirement fails. Apply uploads submitted before validation are provisional canceled work and cannot be retracted; this does not prove zero provisional attribution. Normal read-buffer lifetime is protected by the prior CPU join; persistent billboard channels remain independently updated. Deferred GetDrawRenderFrame invalidates the warm-source memo because it does not refresh both billboard buffers. The controller passes deterministic On/Boost/Off/loading/rollover/shutdown checks: 61 Harmony queue checks, 60 managed control/lifecycle checks per runtime, 142 protocol checks and 14 installed-game queue checks per runtime. Eight native gates, both 17-output trace lanes and 101 hardware round-trip checks per runtime pass with zero validation errors. Production builds pass on both frameworks; nothing has been deployed. Available now means an armed Vulkan session, ConfiguredMode means an accepted native request, and AppliedMode is Unknown (-1) while active or retiring because effective driver status/latency is unverified. DX11 adapter work, full-world worker execution, real SE-FG pacing and live latency acceptance remain open. The dated paragraphs below retain earlier implementation evidence; their pending/false-availability statements are superseded by this update.
+
+Application-frame admission portion implemented: ReflexFrameAdmission and ReflexQueueHooks retain one outstanding fresh-input request, pin the queued source before preframe retirement, and promote both billboard triple buffers only for its base output. Unadmitted simulation ticks continue without extra native input callbacks; frozen redraws retain a parent/output ordinal. Special loading publications, pooled reuse, stale callbacks and mismatched/incomplete reads fail closed. Final-owner release suspends admission. Hooks remain stock pass-through until a complete native backend explicitly arms them. The protocol suite passes 142 checks; 38 actual-Harmony fixture checks and 14 checks against installed game queues/batches on each managed runtime pass. Admission now starts at MyGuiSandbox.Update before hardware input sampling, after SyncRendering's TickSync; the synchronous fixture admits three consecutive same-tick inputs without alternating repeats. Native render/present adapters, generated-frame attribution and live driver timing remain open. See SE-Reflex/Docs/FrameAdmission.md. Full in-game integration remains the goal; availability stays false until those adapters are verified.
+
+Vulkan Draw admission boundary and upload gate implemented (2026-11-03): lifecycle API v1 brackets Draw/Apply with a captured begin/end pair; when connected it joins prior managed Build/Launch before source freeze or texture drain. Native asynchronous recording/presentation and scene-only overlap remain available. Fifty-four managed lifecycle/control checks pass per runtime; 45 Harmony fixture checks now include camera/billboard/native-parent agreement across the Draw bridge. The guarded native replay passes 101 checks per runtime with validation active and zero errors, including an actual open N batch, blocked N+1 admission and two 36 MiB uploads proving the native 64 MiB flush. Both host framework targets build. The core controller still must register/arm this boundary, handle request changes/errors/retirement and complete live game/FG/latency acceptance; availability remains false. See SE-Reflex/Docs/NativeVulkanEvidence.md.
+
+Managed Vulkan output handoff implemented (2026-11-03): a typed immutable token now follows FramePacket/LaunchRecord and lexical Build/Launch/Submit bindings, including inline presentation. Native scope rejection, nesting, worker isolation, retirement invalidation and inactive/missing-DLL behavior pass 39 production managed checks on each runtime. Both hosts build for net48/net10.0. Retirement crosses the existing guest bridge. The frozen-output source at Draw entry and the N+1 upload gate remain unwired, so no production backend arms admission. The extended managed/native scope replay is pending because the canonical GPU guard detected an active game session; prior native attribution results are separate evidence. See SE-Reflex/Docs/NativeVulkanEvidence.md.
+
+Vulkan native output attribution implemented (2026-11-03): captured epoch/parent/ordinal/generation now follows deferred calls, coalesced payloads, upload slots, recording, FIFO and actual submit/present closures. Per-queue IDs remain monotonic across swapchain epochs; closed-frame owner release drains and clears all tagged queues and retires the epoch. Refused binds clear TLS; process-unique epochs reject reused-context tokens. Seventy-seven native checks and eight CTest gates pass, including validation and ungated production concurrency lanes. A trace verifier confirms 17 base/repeat/reactivated outputs on distinct FIFO/copy/present workers and physical queues in each asynchronous lane. A real stale-worker texture-upload regression passes after retirement. Generated-path code is present but real FG, full-world recording, large-upload ordering and live latency remain unverified. The managed frame handoff/admission is not armed yet. A validation-only swapchain host-call gate addresses the private VVL marker-access conflict without disabling checks; production retains permitted marker/WSI concurrency. Native retirement is atomic against old callers, and retired upload tokens normalize to untracked. See SE-Reflex/Docs/NativeVulkanEvidence.md.
+
+Vulkan control bridge implemented (2026-11-03): renderer-owned configure/sleep/marker calls now cross the existing guest bridge with captured native epochs and a context lifetime lease. Optional command resolution is atomic and independent of diagnostics; native failures remain visible. Eighteen CPU control checks and 59 actual managed/native round-trip checks pass on each of net48/net10.0, including mode/counter readback, resize, stale epochs and retirement. Both round trips report active private synchronization validation and zero errors; all six prior CTest gates still pass. No game-loop availability is claimed. Remaining attribution includes the pre-BeginFrame N+1 upload window (ReportQueued precedes EndUploads), coalesced stream payload ownership, recording-thread marker regions and sticky per-queue ID clearing. See SE-Reflex/Docs/FrameAdmission.md and NativeVulkanEvidence.md.
+
+Vulkan binding portion implemented: SE-Vulkan negotiates VK_NV_low_latency2/presentId, chains latency-enabled swapchain creation, and owns timeline sleep/wait, markers, accepted-mode diagnostics and epoch-guarded commands. Anomaly reads the primitive snapshot through GuestBridge; no raw Vulkan handles reach packs. Thirty-seven native binding checks and six targeted CTest gates pass with the private Khronos synchronization-validation layer active on RTX 5070 Ti. The driver advertises revision 3. An explicit Off packet fixes the observed driver crash on null reset during resize. Eighty-six managed checks pass; both managed framework targets build. Full game-loop sleep/markers, captured async submission IDs, real/generated-present attribution and latency/FG evidence remain open, so ReflexService.Available stays false. See SE-Reflex/Docs/NativeVulkanEvidence.md.
+
+DX11 asynchronous binding follow-up: the optional R565 SetAsyncFrameMarker entry point is resolved separately from ordinary Reflex support, with an 88-byte zeroed packet and parent identity. The exact temporary device is confirmed as RTX 5070 Ti (vendor 10DE/device 2C05). Both managed runtimes return NVAPI_ERROR (-1) for OOB render-start with On and Boost, including actual render-target clears. Ordinary mode/sleep/markers and Present still succeed; driver low-latency readback stays off. This is an unresolved isolated-probe result, not a Vulkan or live-game result. Preserve fail-closed activation and investigate actual game presentation before claiming FG/repeated-output support.
+
+DX11 binding portion implemented: Anomaly.Dx11 includes pinned NVAPI mode/status/sleep/marker interop without redistributing NVIDIA binaries. Eighty managed checks pass. Isolated hidden-swapchain native calls complete on net48/net10.0, but driver low-latency readback remains off for On/Boost. An initial COM teardown crash was corrected by releasing D3D objects before unloading NVAPI; the eventual renderer adapter must preserve that ownership constraint. This binding is not an active backend. Game-loop marker placement, generated-present correlation, applied-mode evidence and Vulkan remain open. See SE-Reflex/Docs/NativeDx11Evidence.md.
+
+Shared frame identity portion implemented (2026-11-02): Anomaly owns optional Game.UpdateInternal and MySharedData.AfterUpdate hooks, before input/update work and immediately before queue commit. ReflexService.TryGetSimulationFrameId resolves the actual update object, preserving identity when updates are skipped or rendered repeatedly and when pooled objects are reused. Reset rejects old-epoch publishers. FrameIdentityStatus reports installation failures. These common hooks use no graphics device and are installed only after route selection with a Reflex request. Native sleep, renderer submit/present markers, async Vulkan ID propagation, capability/applied-mode reporting and live validation remain open. Forty managed policy/telemetry/identity/lifecycle checks pass; this is not evidence of native Reflex operation.
+
+
+SE-Reflex now consumes renderer-neutral `Backend.ReflexService` API v1. It retains per-owner Off/On/OnWithBoost requests and reports requested state separately from applied state. **Both backends remain explicitly unavailable; no native integration is claimed.** DisplayServices.LowLatency (maximum frames in flight) is not Reflex.
+
+Close this gap in Anomaly: own stable simulation frame IDs and correctly ordered input/simulation, render-submit and real/generated-present lifecycle points; place sleep before the appropriate simulation/input boundary; implement device capability, native markers, sleep and applied-mode/error reporting in Anomaly.Dx11 and the Vulkan host adapter. Vulkan requires device/swapchain extension negotiation, present IDs, synchronization and epoch retirement; no pack may record command buffers or probe private devices. Include config changes, owner release, route/device recreation, resize and unsupported hardware in acceptance. Require NVIDIA verification and matched FG latency/pacing runs for both backends.
+
+SE-FG now exposes versioned, device-free IntegrationStatus telemetry for its custom DX11 compute interpolator and Vulkan warp. SE-Reflex distinguishes enabled/ready from observed counter progress. This is not DLSS-G. No universal FG/Boost prohibition was found in NVIDIA's current Reflex guide; compatibility with this custom insertion path remains unverified. See SE-Reflex/Docs/ReflexIntegration.md for concrete implementation and acceptance work.
+
 # Extensibility roadmap
+
+### Shared terminal notices (2026-11-02)
+
+`ITerminalConfigPage.StatusLine(text, color, visible)` provides conditional colored
+notices for all consumer pages on DX11 and Vulkan. Visibility is evaluated at
+mount and explicit `Refresh()`, with no per-tick getter or configuration write.
+SE-Vulkan uses it for its yellow pending-restart notice. Current Rich HUD Master
+has no terminal glyph-format accessor; Anomaly owns the bounded public
+`control.ID -> Element.Format.WithColor` bridge, preserving font/size/alignment.
+An upstream append-only formatting accessor would replace that bridge. This is
+a terminal UI gap, with no plugin-exclusive renderer hook.
+
+### Slice AI follow-up — GPU visibility freshness and batching-safe production (2026-11-01)
+
+Open host contracts identified by SE-Vulkan's frame-structure review; no new
+public capability is implemented or accepted by this entry.
+
+- **Visible-set population and freshness.** The game's visible-owner output is
+  currently produced by a CPU frustum pass before the corresponding GPU frame
+  runs. A future asynchronous GPU mirror must describe frustum-visible owners,
+  not substitute the smaller set of actual draws after LOD, appearance and root
+  occlusion. Expose backend, world/topology epoch, source frame/camera, completion
+  state, actor generations and age through a backend-neutral host snapshot. Reject
+  stale-world data, define the unavailable/cold-epoch fallback, and prove the age
+  against the game's animation/LOD consumers before removing the CPU pass. Never
+  stall for GPU completion to satisfy a guest query. DX11 reports its existing
+  native population and freshness through the same facade.
+- **Production evidence independent of batching granularity.** Vulkan
+  previously disabled stock run merging while GPU geometry-generation tracking was active.
+  The proof must be able to name the submitted argument base, its actual count
+  index, capacity, conditional predicate and generation for a merged range. Empty,
+  overflow-cancelled and predicate-false work must not certify production. Retain
+  fenced readback and generation retirement; CPU recording or shader compilation
+  is insufficient evidence. DX11 retains its owning-draw observations. This may
+  require only a backend-internal representation change, not a new pack API.
+
+Both contracts belong to the Anomaly host relationship on DX11 and Vulkan. Packs
+must not invent private visibility readbacks or suppress production verification
+just to recover renderer batching. Acceptance requires controlled tracked-owner
+and untracked lanes, zero-work negative controls, topology/unload/recreation and
+freshness tests. Performance in the tracking-off renderer fixture cannot stand
+in for an active shader-generation fixture. Existing idle producer-demand gaps
+remain separately tracked in Framework-gaps.md.
+
+**2026-11-03 implementation follow-up.** SE-Vulkan's production row now carries
+an independent count index. The stock draw recorder supplies the exact argument
+base, merged capacity and count word passed to `vkCmdDrawIndexedIndirectCount`,
+so tracked NEW main runs can retain merging. The existing reduction still checks
+nonempty arguments, conditional predicates, fenced completion and generation
+identity. No pack API or DX11 ownership change is required. The extended-owner
+GPU gate passes 103 checks with zero core/synchronization validation errors,
+including a resident merged run whose first batch is culled and second batch is
+visible, hidden work, conditional spotlight rejection, both recording modes and
+stock restoration. This closes the NEW main-run batching blocker; the visible-set
+freshness contract and broader idle-producer demand work remain open.
+
+The same-scene diagnostic on the RTX 5070 Ti measured 0.182 ms in the Anomaly
+frame callback, 0.043 ms in preparation and less than 0.001 ms per guest semaphore
+wait, versus 6.020 ms in the native upload-close boundary waiting on earlier
+recording. The GPU interval was 3.389 ms. These are overlapping instrumented
+scopes, not ordinary benchmark FPS or additive costs. Reports are under
+`SE-Vulkan/TestResults/ScenePerformance/Vulkan-68e1f5eac51342d58c1efa18e4f65da3`.
+Ordinary matched before/after performance acceptance is recorded separately in
+SE-Vulkan's validation notes. Preserve the async worker/guest exclusion until a
+frame-scoped transaction replaces its ownership guarantees; removing it is not
+a safe performance workaround.
+
+The first ordinary pinned comparison measured 137.0 FPS before and 132.7 FPS
+with the rebuilt native DLL. It does **not** show recovery of the reported idle
+stack slowdown. Treat the batching correction as a validated backend gap fix,
+not as the established performance cause. Native recording attribution continues.
+
+The warmed native recording profile then isolated **object motion: 3.5125 ms**
+per frame (3,877 samples). The sampled native command-API scope observed about
+43,645 calls per selected frame, including all recorded passes; these scopes
+overlap and include instrumentation cost. SE-Vulkan's indexed motion replay
+repeated pipeline, raster, vertex and index bindings for every batch. It now
+caches only unchanged state within that command-buffer recording scope, keeping
+every draw, push constant, order, history and fenced resource unchanged. Both
+cached and uncached GPU lanes pass 429 motion checks with zero synchronization
+or core validation errors; all 41 captured motion products are byte-identical.
+`SE_VULKAN_MOTION_BIND_CACHE=0` retains a private rollback/comparison lane.
+
+No DX11 or public pack behavior changes. Anomaly still needs a backend-neutral
+owned-product demand contract before it can stop producing unused velocity and
+history safely: inventory active shader binds, explicit catalog/upscaler/ray
+consumers and debug views, define legacy passive-consumer behavior, invalidate
+history when demand resumes, and verify both backends across enable/disable and
+device/world epochs. A registered idle pipeline is not proof of current demand.
+Keep today's catalog guarantees until that contract is implemented and tested.
+
+The final ordinary pinned run with the motion binding cache measured 156.77 FPS
+(6.379 ms mean interval, 8.144 ms p95), versus the original 137.00 FPS and the
+generation-only treatment's 132.69 FPS. Main recording fell from 4.030 to
+3.122 ms; GPU time remained about 3.5 ms. This is partial recovery, not restored
+Vulkan-alone throughput. The tested native asset is staged; see SE-Vulkan's
+2026-11-03 validation entry and `TestResults/idle-plugin-investigation.json`.
 
 ### Slice AI follow-up — dual-renderer plugin consumer blockers (2026-10-23)
 

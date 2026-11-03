@@ -613,6 +613,15 @@ static class GuestBridgeClient
     internal static void SetHdrScreenshot(float paperWhiteNits) => Call("SetHdrScreenshot", paperWhiteNits);
     internal static void SetHdrBillboards(float ldrIntensity) => Call("SetHdrBillboards", ldrIntensity);
     internal static float[] DisplayInfo() => Call("DisplayInfo") as float[];
+    internal static object[] ReflexBindingState() => Call("ReflexBindingState") as object[];
+    internal static int ReflexConfigure(ulong epoch, int mode) => Call("ReflexConfigure", epoch, mode) is int result ? result : -7;
+    internal static int ReflexSleep(ulong epoch) => Call("ReflexSleep", epoch) is int result ? result : -7;
+    internal static int ReflexMarker(ulong epoch, ulong frameId, uint marker) => Call("ReflexMarker", epoch, frameId, marker) is int result ? result : -7;
+    internal static int ReflexRetire(ulong epoch) => Call("ReflexRetire", epoch) is int result ? result : -7;
+    internal static int ReflexLifecycleVersion => Call("ReflexLifecycleVersion") is int version ? version : 0;
+    internal static bool ReflexLifecycleReady => Call("ReflexLifecycleReady") is true;
+    internal static bool SetReflexLifecycle(Func<object, bool, ulong[]> begin, Action<bool, int> end, Func<int, bool> validate) => Call("SetReflexLifecycle", begin, end, validate) is true;
+    internal static string ReflexLifecycleStatus => Call("ReflexLifecycleStatus") as string;
     internal static float[] Exposure() => Call("Exposure") as float[];
     internal static double FrameSeconds() => Call("FrameSeconds") is double seconds ? seconds : 0;
     internal static ulong[] TonemapInputImages() => Call("TonemapInputImages") as ulong[];

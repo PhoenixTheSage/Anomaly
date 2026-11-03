@@ -612,6 +612,32 @@ public static class TerminalConfigRegistry
             return this;
         }
 
+        public ITerminalConfigPage StatusLine(string text, Color color, Func<bool> visible)
+        {
+            var spec = new ControlSpec { Weight = TileWeight.Compact };
+            TerminalLabel label = null;
+            bool? shown = null;
+            spec.Build = () =>
+            {
+                label = new TerminalLabel { Name = text ?? "" };
+                // Master exposes ID as its public control object. The terminal
+                // accessor ABI has no glyph-format member; keep that bridge here.
+                TerminalStatusStyle.Apply(label.ID, color);
+                shown = visible == null || visible();
+                label.Enabled = shown.Value;
+                return label;
+            };
+            spec.Pull = () =>
+            {
+                if (label == null) return;
+                bool next = visible == null || visible();
+                if (next == shown) return;
+                shown = next; label.Enabled = next;
+            };
+            AddControl(spec);
+            return this;
+        }
+
         public ITerminalConfigPage Checkbox(string label, Func<bool> get, Action<bool> set, string description)
         {
             return Checkbox(label, get, set, description, null);

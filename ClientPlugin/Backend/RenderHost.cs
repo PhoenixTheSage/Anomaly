@@ -33,6 +33,7 @@ public static class RenderHost
     static string mismatchSeen;
     static string loggedStatus = "";
     static int nextGuestCompile;
+    static DateTime nextReflexBinding;
     static bool guestCompileAttempted;
     // Absolute camera from SE-Vulkan's scene listener. The guest frame's
     // camera_to_world is view-at-zero (DX11 InvViewAt0 parity), so it has no position.
@@ -52,6 +53,15 @@ public static class RenderHost
 
     public static void Update()
     {
+        ReflexGameLifecycle.Ensure();
+        ReflexVulkanLifecycle.Update(IsVulkan);
+        ReflexDx11Lifecycle.Update(IsDx11);
+        if (ReflexService.HasRequests && IsVulkan && DateTime.UtcNow >= nextReflexBinding)
+        {
+            nextReflexBinding = DateTime.UtcNow.AddMilliseconds(250);
+            try { ReflexService.BackendBindingStatus = ReflexBindingReport.Describe(GuestBridgeClient.ReflexBindingState()); }
+            catch (Exception e) { ReflexService.BackendBindingStatus = "Vulkan Reflex diagnostics: " + e.GetBaseException().Message; }
+        }
         global::ClientPlugin.Shaders.LocalCharacter.UpdateFromGameThread();
         global::ClientPlugin.Shaders.PlanetAtmosphere.UpdateFromGameThread();
         GuestOccupancy.LocalActorId = global::ClientPlugin.Shaders.LocalCharacter.Copy().ActorId;
@@ -74,6 +84,10 @@ public static class RenderHost
 
     public static void Dispose()
     {
+        ReflexVulkanLifecycle.Shutdown();
+        ReflexDx11Lifecycle.Shutdown();
+        ReflexGameLifecycle.Shutdown();
+        ReflexService.BackendBindingStatus = "";
         FrameworkSettings.Flush();
         global::ClientPlugin.Shaders.PlanetAtmosphere.Clear();
         if (IsDx11)

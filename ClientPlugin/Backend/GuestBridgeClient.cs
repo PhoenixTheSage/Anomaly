@@ -23,6 +23,7 @@ static class GuestBridgeClient
         lock (RetiredImages) RetiredImages.Add(Tuple.Create(epoch, image));
     }
     internal static void ResetDevice(){haveShadowInputs=false;shadowInputs=null;VolumeIntervalsReady=false;colorHistoryEpoch=0;colorHistoryFrame=uint.MaxValue;colorHistoryImage=0;GuestStageBindings.Reset();}
+    internal static void InvalidateColorSnapshot(){colorHistoryEpoch=ResourceEpoch;colorHistoryFrame=GuestFrame.U32(16);colorHistoryImage=0;ClientPlugin.Buffers.BufferCatalog.Set("historyColor",null);}
     internal static bool VolumeIntervalsReady { get; private set; }
     static readonly string[] VolumeProducts={"volumeScatteringTransmittance","volumeMotion","volumeReactive","volumeRepresentativeDepth","volumeSunVisibility"};
 
@@ -190,6 +191,27 @@ static class GuestBridgeClient
             ClientPlugin.Buffers.BufferCatalog.Set(name,null);
         try { Reset(); }
         catch { VolumeIntervalsReady=false;throw; }
+        var demand = OwnedProductDemand.Capture(programs ?? Array.Empty<GuestProgram>(), bindings);
+        bindings=GuestStageBindings.Freeze(programs);
+        // Missing version on an older host preserves its conservative native motion policy.
+        if (Call("ProductDemandVersion") is int demandVersion && demandVersion >= 1 &&
+            Call("SetProductDemand", ResourceEpoch, GuestFrame.U32(16), (uint)demand) is not true)
+            throw new InvalidOperationException("Renderer refused current owned-product demand.");
+        if (programs != null) foreach (var program in programs)
+        {
+            if (program == null) continue;
+            program.DemandedThisFrame=OwnedProductDemand.Runs(program, demand);
+            if (program.DemandedThisFrame) continue;
+            program.HistoryReady = false; program.HistoryFrame = uint.MaxValue; program.SubmittedThisFrame = false;
+            string name = program.Id == "anomaly.owned.CameraVelocity" ? "velocity" :
+                program.Id == "anomaly.owned.LinearDepth" ? "linearDepth" :
+                program.Id == "anomaly.owned.HiZ" ? "hiZ" :
+                program.Id == "anomaly.owned.HistoryCopy" ? "historyColor" :
+                program.Id == "anomaly.owned.ReactiveClear" ? "reactiveMask" : "litMips";
+            ClientPlugin.Buffers.BufferCatalog.Set(name, null);
+            if (!string.IsNullOrEmpty(program.HistoryName)) ClientPlugin.Buffers.BufferCatalog.Set(program.HistoryName, null);
+            ClientPlugin.Buffers.BufferCatalog.Set("pass." + program.Id, null);
+        }
         GuestCatalogTargets.Flush();
         lock (RetiredImages)
         {
@@ -219,7 +241,7 @@ static class GuestBridgeClient
             if(program==null || program.Helper || program.ResourceContract!=0 ||
                 program.Id==GuestOccupancy.SplatId || program.Id==GuestOccupancy.StampId ||
                 program.Id==GuestPointShadows.GeometryId || program.Id==GuestPointShadows.HeaderId)continue;
-            bool active=program.Enabled && !program.ConflictDisabled && program.Pipeline!=0;
+            bool active=program.Enabled && !program.ConflictDisabled && program.Pipeline!=0 && OwnedProductDemand.Runs(program, demand);
             if(!active)
             {
                 program.HistoryReady=false;
@@ -268,6 +290,7 @@ static class GuestBridgeClient
         {
             if(program==null || program.Mark!=currentMark)continue;
             if(program==null || program.Helper)continue;
+            if(!OwnedProductDemand.Runs(program, demand))continue;
             // A committed ray tenant owns these opaque-lighting signals this frame, as DX11 DrawOne skips them.
             if(!ClientPlugin.Shaders.OpaqueLightingOwnership.ShouldRun(program.Id))continue;
             GuestPassList.RefreshPreparedInputs(program);
@@ -415,7 +438,8 @@ static class GuestBridgeClient
 
     // Per-mark submission order, built once per frame into reused lists: producers ("anomaly.owned.") first,
     // then priority (stable, so manifest order holds on ties) within each native insertion mark.
-    static readonly System.Collections.Generic.List<GuestProgram> orderScratch=new();
+    static (string Id,int Mark,int Priority)[] orderKeys=Array.Empty<(string,int,int)>();
+    static int[][] markOrder;
     static readonly System.Collections.Generic.List<GuestProgram>[] byMark=NewMarkLists();
     static System.Collections.Generic.List<GuestProgram>[] NewMarkLists()
     {
@@ -425,28 +449,34 @@ static class GuestBridgeClient
     }
     static void OrderByMark(System.Collections.Generic.IReadOnlyList<GuestProgram> programs)
     {
-        // A consumer can register before Anomaly.LoadAssets. Publish producers
-        // first, then preserve pack order within each native insertion mark.
-        var sorted=orderScratch;sorted.Clear();
-        for(int i=0;i<programs.Count;i++)sorted.Add(programs[i]);
-        // Stable insertion sort retains manifest order when priorities tie.
-        for (int i = 1; i < sorted.Count; i++)
+        // Cache indices rather than frame objects: uniforms, execution evidence and
+        // histories still belong to the fresh immutable frame copy. Compare actual
+        // keys because legacy callers can edit GuestProgram metadata directly.
+        bool changed=markOrder==null || orderKeys.Length!=programs.Count;
+        if(!changed)for(int i=0;i<programs.Count;i++)
         {
-            var item = sorted[i];
-            int j = i - 1;
-            while (j >= 0 && (sorted[j]?.Priority ?? 0) > (item?.Priority ?? 0))
-            { sorted[j + 1] = sorted[j]; j--; }
-            sorted[j + 1] = item;
+            var p=programs[i];
+            if(orderKeys[i]!=(p?.Id,p?.Mark??0,p?.Priority??0)){changed=true;break;}
         }
-        foreach(var list in byMark)list.Clear();
-        for (int owned = 1; owned >= 0; owned--)
-            for (int i = 0; i < sorted.Count; i++)
+        if(changed)
+        {
+            orderKeys=new (string,int,int)[programs.Count];
+            var indices=new int[programs.Count];
+            for(int i=0;i<programs.Count;i++){var p=programs[i];orderKeys[i]=(p?.Id,p?.Mark??0,p?.Priority??0);indices[i]=i;}
+            Array.Sort(indices,(a,b)=>{int priority=orderKeys[a].Priority.CompareTo(orderKeys[b].Priority);return priority!=0?priority:a.CompareTo(b);});
+            var lists=new System.Collections.Generic.List<int>[byMark.Length];
+            for(int i=0;i<lists.Length;i++)lists[i]=new();
+            for(int owned=1;owned>=0;owned--)foreach(int index in indices)
             {
-                var p = sorted[i];
+                var p=programs[index];
                 if (p != null && p.Mark >= GuestMark.AfterLighting && p.Mark <= GuestMark.AfterUpscale && (p.Id != null && p.Id.StartsWith("anomaly.owned.", StringComparison.Ordinal) ? 1 : 0) == owned)
-                    byMark[p.Mark].Add(p);
+                    lists[p.Mark].Add(index);
             }
-        sorted.Clear();
+            markOrder=new int[lists.Length][];
+            for(int i=0;i<lists.Length;i++)markOrder[i]=lists[i].ToArray();
+        }
+        for(int mark=0;mark<byMark.Length;mark++)
+        {var list=byMark[mark];list.Clear();foreach(int index in markOrder[mark])list.Add(programs[index]);}
     }
 
     static bool OwnsGlare(System.Collections.Generic.IReadOnlyList<GuestProgram> programs)

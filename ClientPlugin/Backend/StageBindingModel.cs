@@ -12,7 +12,8 @@ internal sealed class StageBindingModel
     {
         internal readonly string Stage, CatalogName;
         internal readonly int Slot;
-        internal Request(string stage, string name, int slot) { Stage = stage; CatalogName = name; Slot = slot; }
+        internal readonly bool Explicit;
+        internal Request(string stage, string name, int slot, bool explicitRequest = true) { Stage = stage; CatalogName = name; Slot = slot; Explicit=explicitRequest; }
     }
 
     readonly object gate = new();
@@ -21,14 +22,14 @@ internal sealed class StageBindingModel
 
     internal StageBindingModel()
     {
-        Add(ShaderStages.Lighting, "velocity", 5);
-        Add(ShaderStages.PostTonemap, "velocity", 5);
-        Add(ShaderStages.PostHbao, "velocity", 5);
-        Add(ShaderStages.Transparent, "velocity", 5);
-        Add(ShaderStages.Atmosphere, "velocity", 6);
+        Add(ShaderStages.Lighting, "velocity", 5, false);
+        Add(ShaderStages.PostTonemap, "velocity", 5, false);
+        Add(ShaderStages.PostHbao, "velocity", 5, false);
+        Add(ShaderStages.Transparent, "velocity", 5, false);
+        Add(ShaderStages.Atmosphere, "velocity", 6, false);
     }
 
-    internal bool Add(string stage, string name, int slot = -1)
+    internal bool Add(string stage, string name, int slot = -1, bool explicitRequest = true)
     {
         if (string.IsNullOrWhiteSpace(stage) || string.IsNullOrWhiteSpace(name)) return false;
         stage = stage.Trim(); name = name.Trim();
@@ -49,8 +50,8 @@ internal sealed class StageBindingModel
             if (slot < 5 || slot > 9) return false;
             // Validate the destination before moving an existing request.
             if (requests.Any(r => SameStage(r) && r.Slot == slot && !SameName(r))) return false;
-            if (index >= 0 && requests[index].Slot == slot) return true;
-            var request = new Request(stage, name, slot);
+            if (index >= 0 && requests[index].Slot == slot && (!explicitRequest || requests[index].Explicit)) return true;
+            var request = new Request(stage, name, slot, explicitRequest);
             if (index < 0) requests.Add(request); else requests[index] = request;
             // Copy on registration, never on the per-draw binding path. Old frame
             // readers retain an immutable collection of immutable requests.

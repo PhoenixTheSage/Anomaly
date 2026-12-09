@@ -74,6 +74,7 @@ static class ActorHistoryDrawGameScenePatch
 
     static void Prefix()
     {
+        Dx11ProductDemand.BeginFrame();
         ActorHistory.Instance.BeginFrame();
         BoneHistory.Instance.BeginFrame();
         GBufferVelocity.BeginFrame();

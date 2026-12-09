@@ -16,13 +16,17 @@ public sealed class GuestProgram
 {
     internal GuestProgram FrameCopy()
     {
-        var copy=(GuestProgram)MemberwiseClone();copy.IncludeDirectories=IncludeDirectories==null?null:(string[])IncludeDirectories.Clone();copy.Uniforms=Uniforms==null?null:(float[])Uniforms.Clone();
-        copy.Srvs=Srvs==null?null:new List<SrvBind>(Srvs);return copy;
+        var copy=(GuestProgram)MemberwiseClone();
+        // Include directories are compile metadata, never mutated by frame submission.
+        // Disabled programs still receive retirement/history processing, but no input copies.
+        bool active=Enabled && !ConflictDisabled;
+        copy.Uniforms=active && Uniforms!=null?(float[])Uniforms.Clone():null;
+        copy.Srvs=active && Srvs!=null?new List<SrvBind>(Srvs):null;return copy;
     }
     internal void CommitFrame(GuestProgram copy)
     {
         StorageImage=copy.StorageImage;HistoryImage=copy.HistoryImage;ImageWidth=copy.ImageWidth;ImageHeight=copy.ImageHeight;ImageFormat=copy.ImageFormat;
-        HistoryReady=copy.HistoryReady;HistoryFrame=copy.HistoryFrame;Submissions=copy.Submissions;SubmittedThisFrame=copy.SubmittedThisFrame;Status=copy.Status;Error=copy.Error;
+        HistoryReady=copy.HistoryReady;HistoryFrame=copy.HistoryFrame;Submissions=copy.Submissions;SubmittedThisFrame=copy.SubmittedThisFrame;DemandedThisFrame=copy.DemandedThisFrame;Status=copy.Status;Error=copy.Error;
     }
     public string Generation;
     public string Id;
@@ -42,6 +46,7 @@ public sealed class GuestProgram
     public string Error;
     public ulong Submissions;
     public bool SubmittedThisFrame;
+    internal bool DemandedThisFrame = true;
     public bool HistoryReady;
     public uint HistoryFrame = uint.MaxValue;
     public byte[] VertexSpirv;
@@ -950,6 +955,8 @@ public static class GuestPassList
             var program = FindSuffix("CameraVelocity");
             if (program == null)
                 return "disabled";
+            if (!program.DemandedThisFrame)
+                return "not requested";
             if (program.Status == "compile-failed")
                 return "error (compile)";
             if (program.Pipeline != 0 || program.Status == "pipeline")
@@ -974,6 +981,8 @@ public static class GuestPassList
         var program = FindSuffix(suffix);
         if (program == null)
             return "none";
+        if (!program.DemandedThisFrame)
+            return "not requested";
         if (program.Status == "capability-missing")
             return "capability missing";
         if (suffix == "LitMips" && ClientPlugin.Buffers.BufferCatalog.Active("litMips") == null)

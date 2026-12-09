@@ -2,6 +2,12 @@
 
 Anomaly uses semantic versioning. The project began at `1.0.0`; the lineage below is reconstructed from repository history so the current version reflects shipped capability rather than the inherited SE-DLSS version.
 
+## 1.18.0 — 2026-12-09
+
+- Add `BufferCatalog.SetConsumerDemand`/`ReleaseConsumerDemand` so plugins declare which owned products (velocity, linearDepth, Hi-Z, history color/depth, reactive mask, lit mips) they read; Anomaly produces only the union of declared demand, while undeclared legacy consumers keep historical production.
+- Gate DX11 velocity, camera-velocity, GBuffer-velocity, owned-buffer and temporal passes on that demand, with caller-assembly attribution and survival across world/device epochs.
+- Report demand in framework, velocity and buffer status; add ConsumerDemand and stage-binding regression tests and document the contract in Extensibility (Slice AI) and the Buffer catalog.
+
 ## 1.17.0 — 2026-11-03
 
 - Add owner-scoped Reflex mode requests and diagnostics with shared frame identity and lifecycle hooks.

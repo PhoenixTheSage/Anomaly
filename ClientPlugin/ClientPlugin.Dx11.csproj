@@ -2,7 +2,7 @@
   <!-- VS 17 MSBuild (ReSharper / Build Tools) cannot resolve .NET 10's
        WorkloadAutoImportPropsLocator. This plugin does not use workloads. -->
   <PropertyGroup>
-    <Version>1.17.0</Version>
+    <Version>1.18.0</Version>
     <MSBuildEnableWorkloadResolver>false</MSBuildEnableWorkloadResolver>
   </PropertyGroup>
   <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
@@ -303,6 +303,7 @@
     <Compile Include="Backend\StageBindingModel.cs" />
     <Compile Include="Backend\GBufferVelocitySource.cs" />
     <Compile Include="Backend\CatalogContract.cs" />
+    <Compile Include="Backend\ConsumerDemand.cs" />
     <Compile Include="Backend\ShaderStages.cs" />
     <Compile Remove="obj\**\*.cs;bin\**\*.cs" />
     <Compile Remove="RichHud\**\*.cs" />

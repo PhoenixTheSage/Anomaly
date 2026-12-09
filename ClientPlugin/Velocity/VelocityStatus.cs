@@ -29,6 +29,7 @@ public static class VelocityStatus
             sb.Append("Color bus: ").AppendLine(OwnedPassRegistry.ColorStatusLine);
             sb.Append("Fullscreen: ").AppendLine(FullscreenPassRegistry.StatusLine);
             sb.Append("Owned buffers: ").AppendLine(OwnedBuffersPass.StatusLine);
+            sb.Append("Product demand: ").AppendLine(Dx11ProductDemand.Current.ToString());
             sb.Append("Velocity service: ").Append(cfg != null ? cfg.VelocitySource.ToString() : "—")
                 .Append(" | GBuffer ").Append(FormatGBuffer())
                 .Append(" | camera ").AppendLine(FormatCameraPass());

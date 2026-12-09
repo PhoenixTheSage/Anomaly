@@ -479,6 +479,11 @@ public static class OwnedPassRegistry
     static void RunUnlocked(OwnedPassSlot slot, MyRenderContext rc, bool? outputResolution, object dest,
         object scene = null)
     {
+        // Explicit catalog-only consumers also need the initialized black mask
+        // when no fullscreen/owned effect happens to run in this slot.
+        if (slot == OwnedPassSlot.AfterLighting &&
+            Dx11ProductDemand.Wants(ClientPlugin.Contracts.OwnedProducts.ReactiveMask))
+            TemporalParticipation.EnsureReactive(rc);
         var hasFullscreen = FullscreenPassRegistry.HasSlot(slot);
         Registration[] snapshot;
         lock (Gate)

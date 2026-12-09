@@ -459,7 +459,7 @@ public static class GBufferVelocity
     }
 
     static bool InjectionWanted =>
-        Enabled && (Config.Current?.VelocitySource ?? VelocitySource.GBuffer) == VelocitySource.GBuffer;
+        Enabled && Dx11ProductDemand.Wants(ClientPlugin.Contracts.OwnedProducts.Velocity) && (Config.Current?.VelocitySource ?? VelocitySource.GBuffer) == VelocitySource.GBuffer;
 
     static bool AuditProofWanted =>
         (Config.Current?.DebugBuffer ?? DebugBuffer.Off) == DebugBuffer.VelocityPipelineAudit;

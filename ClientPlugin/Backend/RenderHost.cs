@@ -14,6 +14,20 @@ namespace ClientPlugin.Backend;
 /// </summary>
 public static class RenderHost
 {
+    static RenderHost() { OwnedProductDemand.HostDemand = CaptureHostDemand; }
+    static ClientPlugin.Contracts.OwnedProducts CaptureHostDemand()
+    {
+        var mask=ClientPlugin.Contracts.OwnedProducts.None;
+        if(GuestColor.HasUpscale || (ClientPlugin.Shaders.DisplayServices.Flags & 6)!=0)
+            mask |= ClientPlugin.Contracts.OwnedProducts.Velocity | ClientPlugin.Contracts.OwnedProducts.ReactiveMask;
+        string debug=(global::ClientPlugin.Config.Current?.DebugBuffer ?? global::ClientPlugin.DebugBuffer.Off).ToString();
+        mask |= debug.StartsWith("Velocity",StringComparison.Ordinal) || debug=="GBufferVelocityRaw" ?
+            ClientPlugin.Contracts.OwnedProducts.Velocity : ClientPlugin.Contracts.ConsumerDemandRegistry.Product(debug);
+        if((global::ClientPlugin.Config.Current?.VelocityProbe ?? global::ClientPlugin.VelocityProbe.Off)!=global::ClientPlugin.VelocityProbe.Off ||
+            (global::ClientPlugin.Config.Current?.Target3Checkpoint ?? global::ClientPlugin.Target3Checkpoint.Live)!=global::ClientPlugin.Target3Checkpoint.Live)
+            mask |= ClientPlugin.Contracts.OwnedProducts.Velocity;
+        return mask;
+    }
     const string RuntimeType = "ClientPlugin.Bootstrap.BackendRuntime";
     static readonly object Gate = new object();
     static readonly List<string[]> Pending = new List<string[]>();
@@ -53,6 +67,7 @@ public static class RenderHost
 
     public static void Update()
     {
+        OwnedProductDemand.DiscoverLegacy();
         ReflexGameLifecycle.Ensure();
         ReflexVulkanLifecycle.Update(IsVulkan);
         ReflexDx11Lifecycle.Update(IsDx11);

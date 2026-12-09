@@ -129,6 +129,10 @@ public static class TemporalParticipation
         {
             clearedThisFrame = false;
             stampedThisFrame = false;
+            // A prior frame's mask is never a current publication. Retain the
+            // allocation; EnsureReactive publishes it only after initialization.
+            ReactivePublished.Clear();
+            BufferCatalog.Set(BufferCatalog.ReactiveMask, null);
         }
     }
 

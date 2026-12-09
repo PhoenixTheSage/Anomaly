@@ -22,6 +22,7 @@ static class GuestOwned
     public static int LitMipLevels(System.Collections.Generic.IReadOnlyList<GuestProgram> programs, int width, int height)
     {
         int levels = System.Math.Max(ExplicitLitMipLevels, DebugLitMips ? 5 : 0);
+        if ((OwnedProductDemand.Current & ClientPlugin.Contracts.OwnedProducts.LitMips) != 0) levels=System.Math.Max(levels,5);
         foreach (var p in programs)
             if (p != null && p.Enabled && p.Pipeline != 0 && p.Srvs != null)
                 foreach (var bind in p.Srvs)

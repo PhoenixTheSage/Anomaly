@@ -450,6 +450,22 @@ public static class FullscreenPassRegistry
         return false;
     }
 
+    internal static ClientPlugin.Contracts.OwnedProducts ProductDemand()
+    {
+        var mask=ClientPlugin.Contracts.OwnedProducts.None;
+        lock(Gate)
+        {
+            foreach(var program in Programs)
+                if(program.Enabled && program.PackEnabled)
+                    mask |= ClientPlugin.Contracts.OwnedProducts.Velocity | ClientPlugin.Contracts.OwnedProducts.LinearDepth |
+                        ClientPlugin.Contracts.OwnedProducts.HistoryColor | ClientPlugin.Contracts.OwnedProducts.ReactiveMask;
+            foreach(var entry in ExtraSrvs)
+                if(Programs.Exists(p=>p.Id==entry.Key && p.Enabled && p.PackEnabled) && entry.Value!=null)
+                    foreach(var srv in entry.Value)mask |= ClientPlugin.Contracts.ConsumerDemandRegistry.Product(srv.CatalogName);
+        }
+        return mask;
+    }
+
     internal static void ReplaceAll(IReadOnlyList<FullscreenProgramSpec> specs)
     {
         lock (Gate)

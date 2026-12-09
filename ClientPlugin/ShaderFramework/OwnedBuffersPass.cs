@@ -264,7 +264,7 @@ public static class OwnedBuffersPass
         if (PointShadowPass.NeedsOccupancyDepth ||
             (ClientPlugin.Shaders.VolumetricMediumRegistry.Requested && ClientPlugin.Shaders.VolumetricMediumRegistry.HasEnabledMedia))
             return true;
-        if (ShaderPackRegistry.LivePackCount > 0)
+        if (Dx11ProductDemand.Wants(ClientPlugin.Contracts.OwnedProducts.LinearDepth))
             return true;
         var dbg = Config.Current?.DebugBuffer ?? DebugBuffer.Off;
         return dbg == DebugBuffer.LinearDepth || dbg == DebugBuffer.HiZ;
@@ -272,20 +272,21 @@ public static class OwnedBuffersPass
 
     static bool WantHistoryBuffer()
     {
-        if (ShaderPackRegistry.LivePackCount > 0)
+        if (Dx11ProductDemand.Wants(ClientPlugin.Contracts.OwnedProducts.HistoryColor))
             return true;
         return (Config.Current?.DebugBuffer ?? DebugBuffer.Off) == DebugBuffer.HistoryColor;
     }
 
     static bool WantHiZ()
     {
-        if (ShaderPackRegistry.LivePackCount > 0)
+        if (Dx11ProductDemand.Wants(ClientPlugin.Contracts.OwnedProducts.HiZ))
             return true;
         return (Config.Current?.DebugBuffer ?? DebugBuffer.Off) == DebugBuffer.HiZ;
     }
 
     static bool WantLitMips()
     {
+        if (Dx11ProductDemand.Wants(ClientPlugin.Contracts.OwnedProducts.LitMips)) return true;
         if (explicitMipLevels > 0)
             return true;
         if ((Config.Current?.DebugBuffer ?? DebugBuffer.Off) == DebugBuffer.LitMips)
@@ -649,6 +650,7 @@ public static class OwnedBuffersPass
 
     static void ClearDepthCatalog()
     {
+        linearHistoryReady = false;
         LinearPublished.Clear();
         HistoryDepthPublished.Clear();
         HiZPublished.Clear();

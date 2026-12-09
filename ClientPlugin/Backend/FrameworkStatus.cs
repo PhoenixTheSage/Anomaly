@@ -33,6 +33,7 @@ public static class FrameworkStatus
             sb.Append("Color bus: ").AppendLine(GuestColor.Open ? GuestColor.ColorStatus : "upscale=none upscaledColor=none display=no dest=none");
             sb.Append("Fullscreen: ").AppendLine(GuestPassList.FullscreenStatus());
             sb.Append("Owned buffers: ").AppendLine(GuestPassList.OwnedBufferStatus());
+            sb.Append("Product demand: ").AppendLine(OwnedProductDemand.Status);
             sb.Append("Shared volumes: ").AppendLine(global::ClientPlugin.Shaders.VolumetricMediumRegistry.StatusLine);
             sb.Append("Velocity service: ").Append(cfg != null ? cfg.VelocitySource.ToString() : "GBuffer")
                 .Append(" | GBuffer ").Append(FormatGBuffer(cfg))

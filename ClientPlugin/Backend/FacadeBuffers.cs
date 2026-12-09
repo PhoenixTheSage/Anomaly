@@ -75,6 +75,16 @@ public sealed class GuestRendererImage
 
 public static class BufferCatalog
 {
+    /// <summary>Replace this plugin owner's complete owned-product demand. Empty means explicitly idle.</summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    public static void SetConsumerDemand(string ownerId, string[] catalogNames) =>
+        ClientPlugin.Backend.OwnedProductDemand.Consumers.Set(ownerId, ClientPlugin.Backend.OwnedProductDemand.Caller(), catalogNames);
+
+    /// <summary>Remove this owner's declaration; undeclared plugins retain legacy compatibility.</summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    public static void ReleaseConsumerDemand(string ownerId) =>
+        ClientPlugin.Backend.OwnedProductDemand.Consumers.Release(ownerId, ClientPlugin.Backend.OwnedProductDemand.Caller());
+
     public const string Velocity=ClientPlugin.Contracts.CatalogContract.Velocity;
     public const string LinearDepth=ClientPlugin.Contracts.CatalogContract.LinearDepth;
     public const string ObjectId=ClientPlugin.Contracts.CatalogContract.ObjectId;
@@ -109,6 +119,9 @@ public static class BufferCatalog
             if(!Dx11Call.Call(Dx,"BindCoreCatalog",Local,(Func<string,string,bool>)CanOwn,(Action<string,string,bool>)OnDxRetired))
                 throw new NotSupportedException("Update Anomaly.Dx11.dll: shared catalog ownership and named target formats require the matching satellite.");
             dxBinding=Dx11Call.BindingIdentity;
+            Dx11Call.Call(Dx, "BindConsumerDemand", (Func<uint>)ClientPlugin.Backend.OwnedProductDemand.ExternalMask,
+                (Action<string,string,string[]>)ClientPlugin.Backend.OwnedProductDemand.Consumers.Set,
+                (Action<string,string>)ClientPlugin.Backend.OwnedProductDemand.Consumers.Release);
             GuestCatalogTargets.ReplayDx11(true);
         }
     }

@@ -10,6 +10,9 @@ static partial class Program
     {
         var model=new StageBindingModel();
         Require(model.Snapshot().Count==5,"Lost default velocity reservations");
+        Require(model.Snapshot().All(r=>!r.Explicit),"Default reservations must not request unused products");
+        var defaults=model.Snapshot();
+        Require(model.Add("Lighting","velocity") && model.Snapshot().First(r=>r.Stage=="Lighting").Explicit && !defaults.First(r=>r.Stage=="Lighting").Explicit,"Explicit velocity demand must replace the immutable default reservation");
         Require(model.Add("Lighting","first")&&model.Add("Lighting","second"),"Cannot register reserved textures");
         Require(model.Add("Lighting","first")&&model.Snapshot().Single(r=>r.CatalogName=="first").Slot==6,"Repeated automatic registration moved an existing slot");
         var frozen=model.Snapshot();

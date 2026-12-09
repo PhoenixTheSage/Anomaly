@@ -15,11 +15,12 @@ internal static class PortablePassRegistry
     }
     static readonly object Gate=new object();
     static readonly List<Registration> Passes=new List<Registration>();
+    static Registration[] ordered;
     internal static void Register(string id,string slot,int priority,int policy,Action<object> callback,int phase)
     {
         int mark=GuestMark.FromSlot(slot);
         if(string.IsNullOrWhiteSpace(id)||mark==0||callback==null||(phase!=0&&phase!=1)||(policy&~15)!=0)throw new ArgumentException("Invalid portable pass registration.");
-        lock(Gate){Passes.RemoveAll(p=>string.Equals(p.Id,id,StringComparison.OrdinalIgnoreCase));Passes.Add(new Registration{Id=id,Slot=slot,Mark=mark,Phase=phase,Priority=priority,Policy=policy,Callback=callback});}
+        lock(Gate){Passes.RemoveAll(p=>string.Equals(p.Id,id,StringComparison.OrdinalIgnoreCase));Passes.Add(new Registration{Id=id,Slot=slot,Mark=mark,Phase=phase,Priority=priority,Policy=policy,Callback=callback});ordered=null;}
         if(RenderHost.IsDx11)BindDx11(id);
     }
     internal static void BindDx11(string id=null)
@@ -47,12 +48,13 @@ internal static class PortablePassRegistry
     {
         lock(Gate)
         {
-            var result=Passes.ToArray();Array.Sort(result,(a,b)=>{int priority=a.Priority.CompareTo(b.Priority);return priority!=0?priority:string.CompareOrdinal(a.Id,b.Id);});return result;
+            if(ordered!=null)return ordered;
+            var result=Passes.ToArray();Array.Sort(result,(a,b)=>{int priority=a.Priority.CompareTo(b.Priority);return priority!=0?priority:string.CompareOrdinal(a.Id,b.Id);});return ordered=result;
         }
     }
     internal static void Unregister(string id)
     {
-        lock(Gate)Passes.RemoveAll(p=>string.Equals(p.Id,id,StringComparison.OrdinalIgnoreCase));
+        lock(Gate){Passes.RemoveAll(p=>string.Equals(p.Id,id,StringComparison.OrdinalIgnoreCase));ordered=null;}
         if(RenderHost.IsDx11)Dx11Call.Call("ClientPlugin.Shaders.OwnedPassRegistry","Unregister",id);
     }
     internal static string Error(string id)

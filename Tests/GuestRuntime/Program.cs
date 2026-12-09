@@ -10,6 +10,7 @@ static partial class Program
     static void Require(bool ok, string message) { if (!ok) throw new Exception(message); }
     static void Main(string[] args)
     {
+        OwnedProductDemand.Consumers.Set("fixture.guest-runtime","fixture",new[]{"velocity","linearDepth","hiZ","historyColor","historyDepth","reactiveMask"});
         if (Array.IndexOf(args, "--stage-binding-contracts") >= 0) { StageBindingContracts(); return; }
         if (Array.IndexOf(args, "--native-stage-contracts") >= 0) { NativeStageContracts(); return; }
         if (Array.IndexOf(args, "--parity-contracts") >= 0) { ParityContracts(); return; }
@@ -358,8 +359,15 @@ namespace VRage.FileSystem
 }
 namespace ClientPlugin.Rendering.Shaders
 {
+    internal sealed class StartupShaderModule
+    {
+        internal readonly byte[] Bytes;
+        internal byte[] Prepared;
+        internal StartupShaderModule(byte[] bytes) { Bytes=bytes; }
+    }
     public sealed class VulkanShaderArtifact
     {
+        internal StartupShaderModule StartupModule;
         public string SpirvPath { get; set; }
         public ShaderMetadata Layout { get; set; }
     }

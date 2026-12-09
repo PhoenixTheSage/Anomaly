@@ -24,6 +24,30 @@ namespace ClientPlugin.Buffers;
 /// </summary>
 public static class BufferCatalog
 {
+    internal static Func<uint> CoreDemand;
+    static Action<string,string,string[]> setCoreDemand;
+    static Action<string,string> releaseCoreDemand;
+    public static void BindConsumerDemand(Func<uint> capture, Action<string,string,string[]> set, Action<string,string> release)
+    { CoreDemand=capture;setCoreDemand=set;releaseCoreDemand=release; }
+    static string DemandCaller()
+    {
+        foreach(var frame in new System.Diagnostics.StackTrace(1,false).GetFrames() ?? Array.Empty<System.Diagnostics.StackFrame>())
+        {
+            var a=frame.GetMethod()?.DeclaringType?.Assembly;
+            if(a==null || a==typeof(BufferCatalog).Assembly || a==typeof(object).Assembly || a.GetName().Name.StartsWith("System.",StringComparison.Ordinal))continue;
+            return a.GetName().Name;
+        }
+        throw new InvalidOperationException("Unable to identify consumer plugin.");
+    }
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    public static void SetConsumerDemand(string ownerId,string[] catalogNames)
+    {
+        if(setCoreDemand==null)throw new NotSupportedException("Matching Anomaly core required for consumer demand.");
+        setCoreDemand(ownerId,DemandCaller(),catalogNames);
+    }
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    public static void ReleaseConsumerDemand(string ownerId) => releaseCoreDemand?.Invoke(ownerId,DemandCaller());
+
     public const string Velocity = ClientPlugin.Contracts.CatalogContract.Velocity;
     public const string LinearDepth = ClientPlugin.Contracts.CatalogContract.LinearDepth;
     public const string ObjectId = ClientPlugin.Contracts.CatalogContract.ObjectId;

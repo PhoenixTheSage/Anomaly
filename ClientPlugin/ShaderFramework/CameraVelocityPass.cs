@@ -109,6 +109,13 @@ public static class CameraVelocityPass
         {
             if (!Enabled)
                 return;
+            if (!Dx11ProductDemand.Wants(ClientPlugin.Contracts.OwnedProducts.Velocity))
+            {
+                hasPrev=false;justResized=true;
+                CameraVelocityBuffer.Instance.Clear();
+                VelocityRegistry.SetActive(UnavailableVelocityBuffer.Instance);
+                return;
+            }
             try
             {
                 RenderTrace.Begin("CameraVelocity");

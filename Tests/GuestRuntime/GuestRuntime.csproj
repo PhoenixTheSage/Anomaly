@@ -54,6 +54,8 @@
     <Compile Include="../../ClientPlugin/Backend/PackDefinition.cs" />
     <Compile Include="../../ClientPlugin/Backend/PackSourceSnapshot.cs" />
     <Compile Include="../../ClientPlugin/Backend/GuestOwned.cs" />
+    <Compile Include="../../ClientPlugin/Backend/ConsumerDemand.cs" />
+    <Compile Include="../../ClientPlugin/Backend/OwnedProductDemand.cs" />
     <Compile Include="../../ClientPlugin/Backend/GuestOccupancy.cs" />
     <Compile Include="../../ClientPlugin/Backend/GuestPointShadows.cs" />
     <Compile Include="$(VulkanRoot)/ClientPlugin/Rendering/Scene/GuestCharacterGeometry.cs" />

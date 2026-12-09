@@ -673,3 +673,15 @@ Still open on this contract:
 - attachment fixtures on native-cell/GPU owners (they share the format helper).
 
 Both aggregate capability flags stay false.
+# Owned-product demand
+
+Use `BufferCatalog.SetConsumerDemand(ownerId, catalogNames)` on the shared core
+for reads made outside declared shader bindings. Replace the complete request
+on each enable/disable transition; an empty array declares an idle consumer.
+`ReleaseConsumerDemand(ownerId)` removes the declaration on disposal. Owner IDs
+are isolated by calling plugin assembly; requests survive renderer/device epochs.
+
+Enabled fullscreen inputs and explicit bindings infer their dependencies.
+Undeclared legacy consumers retain conservative production; `Active()` stays a
+passive lookup. Probe for the additive methods when supporting older Anomaly.
+See Framework-gaps.md, "Shared owned-product demand", for compatibility and proof.

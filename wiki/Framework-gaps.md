@@ -1,3 +1,87 @@
+### Slice AI follow-up — shared owned-product demand (2026-11-05)
+
+Implemented host contract; live performance qualification is separate. Resolve
+`ClientPlugin.Buffers.BufferCatalog` on Anomaly's shared core and call:
+
+```csharp
+SetConsumerDemand(string ownerId, string[] catalogNames);
+ReleaseConsumerDemand(string ownerId);
+```
+
+Setting replaces that owner's entire declaration. An empty array means the
+plugin is demand-aware and currently idle. Release removes the declaration;
+it does not mean idle. Declare before renderer selection if necessary and
+update on enable/disable or changes in the required products. Requests survive
+world/device epochs; release on owner disposal. Caller assembly attribution
+prevents another plugin from replacing or releasing the same owner ID. Multiple
+owners contribute a union; one plugin must account for all its callback reads.
+
+Owned products are velocity, linearDepth, hiZ, historyColor, historyDepth,
+reactiveMask and litMips. Other catalog names do not request an owned producer.
+Hi-Z/historyDepth add linearDepth. Enabled ordinary fullscreen programs retain
+their implicit bus inputs; explicit SRVs, native reflected bindings, temporal
+participation, upscalers/display services, enabled volumes, legacy producer
+requests and debug views add their dependencies. Compiled/resident helpers do
+not request themselves. Default velocity slot reservations alone are not demand.
+
+Undeclared legacy consumers retain historical velocity/depth/Hi-Z/history/reactive
+production; optional litMips remains explicitly requested. Discovery examines
+loaded IPlugin assemblies' Anomaly references and literal reflection type names;
+unreadable/dynamic consumer candidates remain conservative. Unrelated plugins
+are excluded. Dynamically constructed/obfuscated reflection names are not a
+reliable discovery contract: use the declaration API. Active() remains passive.
+Existing manifests and request APIs retain their signatures. New adapters probe
+for the additive API and keep their existing behavior on older Anomaly versions.
+
+Vulkan gates unused owned work before image allocation, history/execution reads,
+packet serialization and submission. A dedicated optional demand-version export
+extends the native contract because all original guest feature bits are occupied.
+The 32-byte version-1 packet carries epoch, frame and products; managed epoch
+validation and native frame/context validation precede acceptance. Reset/BeginFrame
+revoke old declarations; missing/old-host declarations retain native conservative
+motion admission. Raw-motion guest reads, vendor upscalers, FG and probes still
+require replay. Values are copied before asynchronous recording; frame gates,
+GPU fences and retirement are unchanged. ProductDemandState reports admission for
+focused diagnostics, outside ordinary throughput sampling.
+
+Both hosts unpublish disabled products and reject stale history. Newly resumed
+temporal demand invalidates history before producers/consumers advertise it.
+DX11 uses the same core owner union plus its live program/binding/debug inputs;
+Vulkan keeps the DX11 companion unloaded. Callback ordering is cached until
+registration changes. The external owner mask and compatibility holds are
+reused until a declaration or plugin inventory changes. Guest ordering caches
+metadata indices, never frame-owned
+uniforms/history/evidence. Disabled programs avoid copying unused frame inputs.
+
+Evidence: 15 CPU ownership/dependency/concurrency checks and 178 actual-core
+Vulkan demand/transition checks pass; the latter requires validation enabled and
+reports zero core/synchronization errors in synchronous and pipelined recording.
+Raw guest, stage and tenant motion reads override omitted host demand; renderer-owned
+upscalers/probes contribute their independent requirements. The legacy native
+library passes 117 compatibility checks. DX11 catalog fixtures pass 143 checks
+on each managed runtime, and all 12 migrated consumers build for net48/net10.
+The native suite passes 27/27 with the private validation layer enabled. On
+December 3, the three matched Vulkan rounds met the 5% idle mean and P95 budget
+for both Anomaly and the idle plugin stack. The windowed control was paced by
+Present. Active-effect visual/temporal comparisons and the full live DX11
+matrix remain separate gates. See SE-Vulkan's Docs/Validation.md for evidence.
+
+### Slice AI follow-up — render-pose interpolation across backends (2026-11-04)
+
+Smooth Frames on DX11 captures simulation poses and applies them through Keen's
+DX11 message and camera hooks. Vulkan owns its message queue and therefore samples
+camera and rigid actor poses from committed render messages before handing the
+frame to its build workers. Anomaly's existing frame-temporal data describes
+shader history and lacks the earlier render-pose extension point both paths need.
+
+Add a versioned, renderer-neutral frame-pose provider with a committed simulation
+timestamp, bounded interpolation alpha, and explicit reset on cuts, pause, and
+world unload. Invoke it on each renderer's owning thread before camera, actor,
+and culling state are finalized. Resolve one provider per frame. Include companion
+hooks for billboard, attached-light, particle and HUD-marker consumers so they can
+sample the same pose and timestamp. Validate on both backends with retained and
+skipped simulation frames, a camera cut, and a moving cockpit at high refresh.
+
 ### Slice AI follow-up — NVIDIA Reflex lifecycle service (2026-11-02)
 
 Reflex runtime overlay gap (2026-11-03): SE-Reflex can feed the public shared Stats.Timing collector on DX11/Vulkan without renderer hooks. Current optional public diagnostic tuples expose simulation/render/present/GPU timestamps, but omit input-sample time; the shared Reflex admission path does not yet mark the actual hardware-input sample. The new display therefore labels simulation-to-GPU frame latency precisely and reports input latency unavailable. Concrete follow-up: Anomaly should own a versioned device-free timing snapshot with input-sample capability/validity and per-frame epoch/identity, dispatch INPUT_SAMPLE at the verified common game input-poll boundary on both backends, and expose its driver timestamp through optional versioned DX11/Vulkan endpoints without changing the existing 13-field v1 tuple. Missing markers must remain unavailable; simulation start must not silently substitute for an input event. Peripheral/display latency needs separate hardware telemetry and is not implied by this work.

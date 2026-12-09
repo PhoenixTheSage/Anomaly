@@ -41,6 +41,12 @@ public static class ShaderBindRegistry
     static readonly object Gate = new();
     static readonly HashSet<string> LoggedWarnings = new();
     static readonly ClientPlugin.Contracts.StageBindingModel Model = new();
+    internal static ClientPlugin.Contracts.OwnedProducts ProductDemand()
+    {
+        var mask=ClientPlugin.Contracts.OwnedProducts.None;
+        foreach(var request in Model.Snapshot())if(request.Explicit)mask |= ClientPlugin.Contracts.ConsumerDemandRegistry.Product(request.CatalogName);
+        return mask;
+    }
     static readonly Dictionary<string, List<int>> LastSlots =
         new(StringComparer.OrdinalIgnoreCase);
     static readonly List<int> BindScratch = new();

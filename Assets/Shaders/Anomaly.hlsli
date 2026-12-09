@@ -212,7 +212,34 @@ float2 AnomalyComputeVelocity(float3 positionLocal, matrix localMatrix, uint svI
         // Old pipeline: PrevRow is CPU currToPrev (Invert(curr)*prev), not a world matrix.
         [branch]
         if (hasPrevWorld)
-            prevPos = mul(float4(positionLocal, 1), prevM).xyz;
+        {
+            float3 rigidPos = positionLocal;
+#ifdef USE_SKINNING
+            // Skinned meshes (characters) draw here, not in Stage 2. Re-skin the
+            // bind-pose vertex with last frame's palette, place it with the
+            // current object matrix, then apply the rigid currToPrev delta.
+            // Every weighted bone must have a previous matrix; otherwise keep
+            // the rigid result rather than blend in an all-zero bone.
+            bool bonesValid = AnomalyBoneCount != 0;
+            [unroll]
+            for (int anomalyBone = 0; anomalyBone < 4; anomalyBone++)
+            {
+                if (blendWeights[anomalyBone] > 0 && blendIndices[anomalyBone] >= AnomalyBoneCount)
+                    bonesValid = false;
+            }
+            [branch]
+            if (bonesValid)
+            {
+                float3 skinnedObj = AnomalyWorldToObject(positionLocal, localMatrix);
+                matrix currSkin = AnomalyBlendBones(blendIndices, blendWeights, false);
+                float3 mesh = AnomalyWorldToObject(skinnedObj, currSkin);
+                matrix prevSkin = AnomalyBlendBones(blendIndices, blendWeights, true);
+                float3 prevSkinned = mul(float4(mesh, 1), prevSkin).xyz;
+                rigidPos = mul(float4(prevSkinned, 1), localMatrix).xyz;
+            }
+#endif
+            prevPos = mul(float4(rigidPos, 1), prevM).xyz;
+        }
 #endif
         float4 prevClip = mul(float4(prevPos, 1), prevVp);
         return AnomalyClipToPixelDelta(currClip, prevClip);

@@ -2522,6 +2522,9 @@ public static class GBufferVelocity
         var mappingGpu = MyMapping.MapDiscard(rc, bones);
         mappingGpu.WriteAndPosition(BoneScratch, count, 0);
         mappingGpu.Unmap();
+        // BindToPass binds t16 only when this context's buffer already exists,
+        // so the first skinned draw after creation would read an unbound SRV.
+        rc.VertexShader.SetSrv(PrevBoneSlot, bones);
         return count;
     }
 

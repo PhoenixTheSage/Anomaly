@@ -237,7 +237,7 @@ public static class CameraVelocityPass
         rc.SetRtvNull();
         rc.PixelShader.SetSrv(0, null);
         rc.PixelShader.SetSrv(1, null);
-        rc.AllShaderStages.SetSrv(ShaderBindRegistry.LightingVelocitySlot, null);
+        rc.AllShaderStages.SetSrv(Dx11ShaderBindRegistry.LightingVelocitySlot, null);
         rc.SetRtv(dest);
         rc.SetInputLayout(null);
         rc.SetPrimitiveTopology(PrimitiveTopology.TriangleList);
@@ -365,7 +365,7 @@ public static class CameraVelocityPass
 
     static string FindHlsl(string fileName)
     {
-        if (ShaderPackRegistry.TryResolveOverlay(fileName, out var overlay) && File.Exists(overlay))
+        if (Dx11ShaderPackRegistry.TryResolveOverlay(fileName, out var overlay) && File.Exists(overlay))
             return overlay;
         foreach (var dir in ShaderDirs())
         {

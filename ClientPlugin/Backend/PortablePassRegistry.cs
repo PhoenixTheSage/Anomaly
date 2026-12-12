@@ -27,7 +27,7 @@ internal static class PortablePassRegistry
     {
         Registration[] snapshot;lock(Gate)snapshot=Passes.FindAll(p=>id==null||p.Id==id).ToArray();
         foreach(var pass in snapshot)
-            Dx11Call.Call("ClientPlugin.Shaders.OwnedPassRegistry","Register",pass.Id,pass.Slot,pass.Priority,pass.Policy,
+            Dx11Call.Call("ClientPlugin.Shaders.Dx11OwnedPassRegistry","Register",pass.Id,pass.Slot,pass.Priority,pass.Policy,
                 (Action<object>)(native=>InvokeDx11(pass,native)),pass.Phase);
     }
     static void InvokeDx11(Registration pass,object native)
@@ -37,8 +37,8 @@ internal static class PortablePassRegistry
         try
         {
             pass.Callback(context);var commands=context.Finish();
-            if(commands.Length!=0 && !Dx11Call.Try("ClientPlugin.Shaders.FullscreenPassRegistry","ExecutePortable",new object[]{native,commands},out _))
-                throw new InvalidOperationException("Update Anomaly.Dx11: portable command execution is unavailable.");
+            if(commands.Length!=0 && !Dx11Call.Try("ClientPlugin.Shaders.Dx11FullscreenPassRegistry","ExecutePortable",new object[]{native,commands},out _))
+                throw new InvalidOperationException("DX11 portable command execution is unavailable.");
             pass.Error=null;
         }
         catch(Exception error){pass.Error=error.GetBaseException().Message;throw;}
@@ -55,7 +55,7 @@ internal static class PortablePassRegistry
     internal static void Unregister(string id)
     {
         lock(Gate){Passes.RemoveAll(p=>string.Equals(p.Id,id,StringComparison.OrdinalIgnoreCase));ordered=null;}
-        if(RenderHost.IsDx11)Dx11Call.Call("ClientPlugin.Shaders.OwnedPassRegistry","Unregister",id);
+        if(RenderHost.IsDx11)Dx11Call.Call("ClientPlugin.Shaders.Dx11OwnedPassRegistry","Unregister",id);
     }
     internal static string Error(string id)
     {

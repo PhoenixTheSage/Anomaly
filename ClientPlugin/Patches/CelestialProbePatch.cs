@@ -11,8 +11,8 @@ namespace ClientPlugin.Patches;
 [HarmonyPatch]
 static class CelestialProbePatch
 {
-    static bool Prepare() => CelestialBackgroundRegistry.ProbeHookAvailable = TargetMethod() != null;
+    static bool Prepare() => Dx11CelestialBackgroundRegistry.ProbeHookAvailable = TargetMethod() != null;
     static MethodBase TargetMethod() => AccessTools.Method(typeof(MyEnvProbeProcessing), "RunForwardPostprocess");
     static void Postfix(MyRenderContext rc, IRtvBindable rt, ISrvBindable depthSrv, ref Matrix viewMatrix, ref Matrix projMatrix) =>
-        CelestialBackgroundRegistry.DrawProbe(rc, rt, depthSrv, viewMatrix, projMatrix);
+        Dx11CelestialBackgroundRegistry.DrawProbe(rc, rt, depthSrv, viewMatrix, projMatrix);
 }

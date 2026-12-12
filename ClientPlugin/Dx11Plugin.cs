@@ -11,24 +11,20 @@ using HarmonyLib;
 using Sandbox.Graphics.GUI;
 using VRage.Utils;
 
-#if !LOCAL_BUILD
-[assembly: AssemblyVersion("1.17.0.0")]
-[assembly: AssemblyFileVersion("1.17.0.0")]
-#endif
-
 namespace ClientPlugin;
 
 // ReSharper disable once UnusedType.Global
-public sealed class Plugin
+public sealed class Dx11Plugin
 {
     public const string Name = "Anomaly";
-    public static Plugin Instance { get; private set; }
+    public static Dx11Plugin Instance { get; private set; }
     static bool installRequested;
     static bool frameworkInstalled;
 
     /// <summary>
-    /// Called by the DX11-free Anomaly core after the operational renderer is DX11.
-    /// This type is not an <c>IPlugin</c>. Pulsar loads Anomaly.dll, not this assembly.
+    /// Called by the core through <see cref="Backend.Dx11Call"/> after the operational
+    /// renderer is DX11. This type is not an <c>IPlugin</c>. It shares Anomaly.dll with
+    /// the core; nothing reaches it, or any VRage.Render11/SharpDX type, on Vulkan.
     /// </summary>
     public static void InstallFramework(object gameInstance)
     {
@@ -36,7 +32,7 @@ public sealed class Plugin
         if (frameworkInstalled)
             return;
         frameworkInstalled = true;
-        new Plugin().Init(gameInstance);
+        new Dx11Plugin().Init(gameInstance);
     }
 
     // Pulsar injects this before LoadAssets. (name, extension) → Data/{name}[/ or .{ext}].
@@ -80,16 +76,16 @@ public sealed class Plugin
         // NGX / AA / jitter / DRS patches here — those live in SE-DLSS.
         harmony.PatchAll(Assembly.GetExecutingAssembly());
         LogHarmonyPatches();
-        ShaderPackRegistry.ScanLocalDrop(GetConfigPath);
-        ShaderPackRegistry.Apply();
+        Dx11ShaderPackRegistry.ScanLocalDrop(GetConfigPath);
+        Dx11ShaderPackRegistry.Apply();
         ShaderCompileIntercept.Activate();
-        ShaderPackRegistry.ValidateStages();
+        Dx11ShaderPackRegistry.ValidateStages();
         ShaderCompileIntercept.ArmResidentShaderRefresh();
         ShaderCompileIntercept.RequestResidentShaderRefresh();
         ShaderWarmup.Request();
         CameraVelocityPass.Enabled = true;
         OwnedBuffersPass.Enabled = true;
-        CelestialBackgroundRegistry.Install();
+        Dx11CelestialBackgroundRegistry.Install();
         SharedVolumetricRenderer.Install();
         GBufferVelocity.Enabled = true;
         AnomalyTerminalPages.Install();
@@ -104,13 +100,13 @@ public sealed class Plugin
             return;
 
         disposed = true;
-        RayScene.Clear();
+        Dx11RayScene.Clear();
         DebugLog.Write("Dispose");
         ConfigStorage.FlushPending(true);
         PlanetAtmosphere.Clear();
         LocalCharacter.Clear();
         VolumetricInteriorSnapshot.Clear();
-        VolumetricMediumRegistry.Release();
+        Dx11VolumetricMediumRegistry.Release();
         DirectionalVolumeShadows.Release();
         FarSunShadows.Release();
         VolumetricIntegrator.Release();
@@ -122,9 +118,9 @@ public sealed class Plugin
         ActorHistory.Instance.Clear();
         BoneHistory.Instance.Clear();
         VelocityRegistry.SetActive(UnavailableVelocityBuffer.Instance);
-        ShaderBindRegistry.Release();
-        CelestialBackgroundRegistry.Release();
-        OwnedPassRegistry.Release();
+        Dx11ShaderBindRegistry.Release();
+        Dx11CelestialBackgroundRegistry.Release();
+        Dx11OwnedPassRegistry.Release();
         settingsGenerator = null;
         velocityDebugGenerator = null;
         if (ReferenceEquals(Instance, this))
@@ -174,12 +170,12 @@ public sealed class Plugin
             return;
 
         ShaderCompileIntercept.SetAssetFolder(folder);
-        ShaderPackRegistry.ScanLocalDrop(GetConfigPath);
-        ShaderPackRegistry.Apply();
+        Dx11ShaderPackRegistry.ScanLocalDrop(GetConfigPath);
+        Dx11ShaderPackRegistry.Apply();
         if (Instance != null)
         {
             ShaderCompileIntercept.Activate();
-            ShaderPackRegistry.ValidateStages();
+            Dx11ShaderPackRegistry.ValidateStages();
             ShaderCompileIntercept.ArmResidentShaderRefresh();
             ShaderCompileIntercept.RequestResidentShaderRefresh();
             ShaderWarmup.Request();
@@ -200,12 +196,12 @@ public sealed class Plugin
         if (assets.TryGetValue("AssetFolder", out var folder) && !string.IsNullOrEmpty(folder))
             ShaderCompileIntercept.SetAssetFolder(folder);
 
-        ShaderPackRegistry.ScanLocalDrop(GetConfigPath);
-        ShaderPackRegistry.Apply();
+        Dx11ShaderPackRegistry.ScanLocalDrop(GetConfigPath);
+        Dx11ShaderPackRegistry.Apply();
         if (Instance != null)
         {
             ShaderCompileIntercept.Activate();
-            ShaderPackRegistry.ValidateStages();
+            Dx11ShaderPackRegistry.ValidateStages();
             ShaderCompileIntercept.ArmResidentShaderRefresh();
             ShaderCompileIntercept.RequestResidentShaderRefresh();
             ShaderWarmup.Request();

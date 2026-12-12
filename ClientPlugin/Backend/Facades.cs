@@ -142,7 +142,7 @@ public static class FullscreenPassRegistry
         Dx11Call.Call(Dx, method, args);
     }
 
-    const string Dx = "ClientPlugin.Shaders.FullscreenPassRegistry";
+    const string Dx = "ClientPlugin.Shaders.Dx11FullscreenPassRegistry";
     static bool ForwardBool(string method, params object[] args) =>
         Dx11Call.Try(Dx, method, args, out var result) && result is true;
     static string ForwardString(string property) => Dx11Call.Get(Dx, property) as string ?? "";
@@ -174,7 +174,7 @@ public static class ShaderPackRegistry
         return result is true;
     }
 
-    const string Dx = "ClientPlugin.Shaders.ShaderPackRegistry";
+    const string Dx = "ClientPlugin.Shaders.Dx11ShaderPackRegistry";
 }
 
 public static class OwnedPassRegistry
@@ -231,7 +231,7 @@ public static class OwnedPassRegistry
         Device("NotifyUpscaleComplete", renderContext, color);
     }
 
-    const string Dx = "ClientPlugin.Shaders.OwnedPassRegistry";
+    const string Dx = "ClientPlugin.Shaders.Dx11OwnedPassRegistry";
     static bool Closed() => RendererRoute.RefuseDx11Device("OwnedPassRegistry");
     static string Get(string property) => Closed() ? "" : Dx11Call.Get(Dx, property) as string ?? "";
     static bool Flag(string property) => !Closed() && Dx11Call.Get(Dx, property) is true;
@@ -311,7 +311,7 @@ public static class CelestialBackgroundRegistry
         GuestColor.SetCelestialArt(id, 1, 1, 1, rgba);
     }
 
-    const string Dx = "ClientPlugin.Shaders.CelestialBackgroundRegistry";
+    const string Dx = "ClientPlugin.Shaders.Dx11CelestialBackgroundRegistry";
     static bool Closed() => RendererRoute.RefuseDx11Device("CelestialBackgroundRegistry");
     static void Device(string method, params object[] args)
     {
@@ -357,7 +357,7 @@ public static class FrameTemporal
         Dx11Call.Call(Dx, "InvalidateHistory");
     }
 
-    const string Dx = "ClientPlugin.Shaders.FrameTemporal";
+    const string Dx = "ClientPlugin.Shaders.Dx11FrameTemporal";
     static bool Closed() => RendererRoute.RefuseDx11Device("FrameTemporal");
     static T Value<T>(string name) where T : struct => Closed() ? default : Dx11Call.Get(Dx, name) is T value ? value : default;
 }
@@ -578,7 +578,7 @@ public static class TonemapInputs
     public const string Dirt = "dirt";
     /// <summary>Length of <see cref="Grading"/>.</summary>
     public const int GradingCount = 19;
-    const string Dx = "ClientPlugin.Shaders.TonemapInputs";
+    const string Dx = "ClientPlugin.Shaders.Dx11TonemapInputs";
 
     /// <summary>Keen <c>enableTonemapping</c> for this frame.</summary>
     public static bool EnableTonemapping => GuestColor.Open ? Value(19, 1f) != 0 : Dx11Flag("EnableTonemapping", true);
@@ -632,11 +632,11 @@ public static class RenderClock
     /// </summary>
     public static float[] Exposure =>
         GuestColor.Open ? GuestBridgeClient.Exposure()
-        : RenderHost.IsDx11 ? Dx11Call.Get("ClientPlugin.Shaders.TonemapInputs", "Exposure") as float[] : null;
+        : RenderHost.IsDx11 ? Dx11Call.Get("ClientPlugin.Shaders.Dx11TonemapInputs", "Exposure") as float[] : null;
 
     public static double FrameSeconds =>
         GuestColor.Open ? GuestBridgeClient.FrameSeconds()
-        : RenderHost.IsDx11 && Dx11Call.Get("ClientPlugin.Shaders.TonemapInputs", "FrameSeconds") is double seconds ? seconds : 0;
+        : RenderHost.IsDx11 && Dx11Call.Get("ClientPlugin.Shaders.Dx11TonemapInputs", "FrameSeconds") is double seconds ? seconds : 0;
 }
 
 /// <summary>Snapshot of the renderer's HDR display state (DisplayServices.Info).</summary>
@@ -673,10 +673,10 @@ public static class ShaderBindRegistry
 {
     public static NativeStageBindingStatus GetNativeState()=>NativeStageBindingStatus.Query();
     public const int LightingVelocitySlot=5,LightingAttachBase=6,LightingCbSlot=6,PostVelocitySlot=5,PostCbSlot=6,AtmosphereVelocitySlot=6,AtmosphereCbSlot=6,AtmosphereExtraBase=7,FirstExtraSrv=5,LastExtraSrv=9;
-    public static string StatusLine=>!RenderHost.Decided?"Renderer pending; stage binding reservations retained":RenderHost.IsDx11?Dx11Call.Get("ClientPlugin.Shaders.ShaderBindRegistry","StatusLine") as string??"none":GuestStageBindings.Status;
+    public static string StatusLine=>!RenderHost.Decided?"Renderer pending; stage binding reservations retained":RenderHost.IsDx11?Dx11Call.Get("ClientPlugin.Shaders.Dx11ShaderBindRegistry","StatusLine") as string??"none":GuestStageBindings.Status;
     public static void RequestSrv(string stage,string catalogName,int slot=-1)
     {
         if(!GuestStageBindings.Model.Add(stage,catalogName,slot))return;
-        if(RenderHost.IsDx11)Dx11Call.Try("ClientPlugin.Shaders.ShaderBindRegistry","RequestSrv",new object[]{stage,catalogName,slot},out _);
+        if(RenderHost.IsDx11)Dx11Call.Try("ClientPlugin.Shaders.Dx11ShaderBindRegistry","RequestSrv",new object[]{stage,catalogName,slot},out _);
     }
 }

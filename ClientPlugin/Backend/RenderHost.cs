@@ -6,8 +6,9 @@ using System.Reflection;
 namespace ClientPlugin.Backend;
 
 /// <summary>
-/// Loads Anomaly.Dx11 only after the operational renderer is Keen DX11.
-/// A Vulkan choice keeps that assembly unloaded. The choice waits until
+/// Installs the DX11 framework only after the operational renderer is Keen DX11.
+/// Its types share Anomaly.dll and are reached only through <see cref="Dx11Call"/>,
+/// so a Vulkan choice never runs or JITs code that touches VRage.Render11 or SharpDX. The choice waits until
 /// SE-Vulkan reports a decision or, when that plugin is absent, until
 /// <c>SpaceEngineers.MyProgram.m_renderer</c> exists. A later, different
 /// choice is recorded and ignored.
@@ -139,7 +140,7 @@ public static class RenderHost
 
     static void CallPlugin(string method, params object[] args)
     {
-        Dx11Call.CallInstance(Dx11Call.Get("ClientPlugin.Plugin", "Instance"), method, args);
+        Dx11Call.CallInstance(Dx11Call.Get("ClientPlugin.Dx11Plugin", "Instance"), method, args);
     }
 
     public static void QueueRegister(string id, string root) => QueueRegister(id, root, null);
@@ -148,7 +149,7 @@ public static class RenderHost
         GuestPassList.UnregisterRoot(id);
         global::ClientPlugin.Buffers.BufferCatalog.UnpublishAll(id);
         lock (Gate) Pending.RemoveAll(item => string.Equals(item[0], id, StringComparison.OrdinalIgnoreCase));
-        if (IsDx11) Dx11Call.Call("ClientPlugin.Shaders.ShaderPackRegistry", "Unregister", id);
+        if (IsDx11) Dx11Call.Call("ClientPlugin.Shaders.Dx11ShaderPackRegistry", "Unregister", id);
     }
 
     public static void QueueRegister(string id, string root, string requiredProgram)
@@ -166,7 +167,7 @@ public static class RenderHost
         }
 
         if (IsDx11)
-            Dx11Call.Call("ClientPlugin.Shaders.ShaderPackRegistry", "Register", id, root);
+            Dx11Call.Call("ClientPlugin.Shaders.Dx11ShaderPackRegistry", "Register", id, root);
     }
 
     /// <summary>
@@ -431,45 +432,37 @@ public static class RenderHost
 
     static void LoadDx11(string[][] queued, HeldOwnedPass[] owned, KeyValuePair<string, bool>[] enabled)
     {
-        string path = SatelliteLookup.Find("Anomaly.Dx11.dll", typeof(RenderHost).Assembly);
-        if (!File.Exists(path))
-        {
-            SetStatus("Renderer: DX11 | " + Summary() + " | Anomaly.Dx11.dll missing (" + path + ")");
-            return;
-        }
-
         if (!Dx11Call.Ready)
         {
             try
             {
-                var assembly = SatelliteAssembly.Load(path, typeof(RenderHost).Assembly);
-                Dx11Call.Bind(assembly);
+                Dx11Call.Bind(typeof(RenderHost).Assembly);
                 global::ClientPlugin.Buffers.BufferCatalog.BindDx11Catalog();
-                Dx11Call.Call("ClientPlugin.Plugin", "InstallFramework", gameInstance);
+                Dx11Call.Call("ClientPlugin.Dx11Plugin", "InstallFramework", gameInstance);
             }
             catch (Exception e)
             {
-                SetStatus("Renderer: DX11 | " + Summary() + " | Anomaly.Dx11.dll failed (" + path + "): " + e.GetType().Name + ": " + e.GetBaseException().Message);
+                SetStatus("Renderer: DX11 | " + Summary() + " | DX11 framework failed: " + e.GetType().Name + ": " + e.GetBaseException().Message);
                 return;
             }
         }
 
         foreach (var item in queued)
-            Dx11Call.Call("ClientPlugin.Shaders.ShaderPackRegistry", "Register", item[0], item[1]);
+            Dx11Call.Call("ClientPlugin.Shaders.Dx11ShaderPackRegistry", "Register", item[0], item[1]);
         // Programs exist first, then checkbox state, then the callbacks that
         // keep writing that state. A Replace left at the json default paints
         // over the lit scene.
         foreach (var pair in enabled)
-            Dx11Call.Call("ClientPlugin.Shaders.FullscreenPassRegistry", "SetEnabled", pair.Key, pair.Value);
+            Dx11Call.Call("ClientPlugin.Shaders.Dx11FullscreenPassRegistry", "SetEnabled", pair.Key, pair.Value);
         foreach (var pass in owned)
-            Dx11Call.Call("ClientPlugin.Shaders.OwnedPassRegistry", "Register",
+            Dx11Call.Call("ClientPlugin.Shaders.Dx11OwnedPassRegistry", "Register",
                 pass.Id, pass.Slot, pass.Priority, pass.Policy, pass.Draw, pass.Phase);
         if (!string.IsNullOrEmpty(assetFolder))
             CallPlugin("LoadAssets", assetFolder);
         global::ClientPlugin.Shaders.VolumetricMediumRegistry.ApplyDeferred();
         SetStatus("Renderer: DX11 | " + Summary() + " | guest listener " +
                   (listenersAttached ? "attached" : "not required") +
-                  " | Anomaly.Dx11 loaded | held passes=" + owned.Length + " enabled=" + enabled.Length);
+                  " | DX11 framework installed | held passes=" + owned.Length + " enabled=" + enabled.Length);
     }
 
     sealed class HeldOwnedPass

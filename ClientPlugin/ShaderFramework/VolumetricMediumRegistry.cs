@@ -6,7 +6,7 @@ namespace ClientPlugin.Shaders;
 // DX11 surface over the same device-free state machine used by the core guest
 // facade. This source is compiled into the companion; no core type crosses the
 // assembly/reflection boundary.
-public static class VolumetricMediumRegistry
+public static class Dx11VolumetricMediumRegistry
 {
     public const int ContractVersion=VolumeRegistryState.ContractVersion;
     public const int MaximumProviders=VolumeRegistryState.MaximumProviders;

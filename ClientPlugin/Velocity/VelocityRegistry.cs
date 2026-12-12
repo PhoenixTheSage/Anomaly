@@ -13,6 +13,6 @@ public static class VelocityRegistry
     internal static void SetActive(IVelocityBuffer buffer)
     {
         Active = buffer ?? UnavailableVelocityBuffer.Instance;
-        BufferCatalog.PublishVelocity(Active);
+        Dx11BufferCatalog.PublishVelocity(Active);
     }
 }

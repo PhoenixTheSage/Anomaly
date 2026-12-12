@@ -51,7 +51,7 @@ static class ShaderWarmup
         try
         {
             var jobs = new List<Job>(24);
-            FullscreenPassRegistry.CollectWarmupJobs(jobs);
+            Dx11FullscreenPassRegistry.CollectWarmupJobs(jobs);
             OwnedBuffersPass.CollectWarmupJobs(jobs);
             PointShadowPass.CollectWarmupJobs(jobs);
             CameraVelocityPass.CollectWarmupJobs(jobs);
@@ -74,7 +74,7 @@ static class ShaderWarmup
                 }
             });
 
-            FullscreenPassRegistry.Prewarm();
+            Dx11FullscreenPassRegistry.Prewarm();
             OwnedBuffersPass.Prewarm();
             PointShadowPass.Prewarm();
             CameraVelocityPass.Prewarm();

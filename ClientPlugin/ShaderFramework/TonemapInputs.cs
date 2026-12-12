@@ -13,12 +13,12 @@ namespace ClientPlugin.Shaders;
 
 /// <summary>
 /// Well-known type. Resolve by name:
-/// <c>ClientPlugin.Shaders.TonemapInputs</c>. Anomaly captures Keen
+/// <c>ClientPlugin.Shaders.Dx11TonemapInputs</c>. Anomaly captures Keen
 /// <c>MyToneMapping.Run</c> SRVs (avg luminance, bloom, dirt) even when a
 /// later prefix skips the original, so AfterUpscale Display programs can
 /// sample them. Packs do not patch <c>Run</c>.
 /// </summary>
-public static class TonemapInputs
+public static class Dx11TonemapInputs
 {
     public const string AvgLuminance = "avgLuminance";
     public const string Bloom = "bloom";
@@ -48,7 +48,7 @@ public static class TonemapInputs
         get { lock (Gate) return captured; }
     }
 
-    /// <summary>MyRender11.Postprocess grading values, in the portable TonemapInputs.Grading order.</summary>
+    /// <summary>MyRender11.Postprocess grading values, in the portable Dx11TonemapInputs.Grading order.</summary>
     public static float[] Grading
     {
         get
@@ -97,9 +97,9 @@ public static class TonemapInputs
             captured = false;
         }
 
-        BufferCatalog.Set(AvgLuminance, null);
-        BufferCatalog.Set(Bloom, null);
-        BufferCatalog.Set(Dirt, null);
+        Dx11BufferCatalog.Set(AvgLuminance, null);
+        Dx11BufferCatalog.Set(Bloom, null);
+        Dx11BufferCatalog.Set(Dirt, null);
     }
 
     internal static void Capture(object avgLum, object bloom, bool enableTonemap, string dirtTexture,
@@ -112,9 +112,9 @@ public static class TonemapInputs
             captured = true;
         }
 
-        BufferCatalog.SetKeen(AvgLuminance, avgLum);
-        BufferCatalog.SetKeen(Bloom, bloom);
-        BufferCatalog.SetKeen(Dirt, ResolveDirt(dirtTexture));
+        Dx11BufferCatalog.SetKeen(AvgLuminance, avgLum);
+        Dx11BufferCatalog.SetKeen(Bloom, bloom);
+        Dx11BufferCatalog.SetKeen(Dirt, ResolveDirt(dirtTexture));
         ReadExposure(avgLum);
     }
 

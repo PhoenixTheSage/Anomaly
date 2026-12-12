@@ -12,7 +12,7 @@ namespace ClientPlugin.Shaders;
 
 /// <summary>
 /// Well-known type for visual plugins. Resolve by name:
-/// <c>ClientPlugin.Shaders.OwnedPassRegistry</c> — do not take a
+/// <c>ClientPlugin.Shaders.Dx11OwnedPassRegistry</c> — do not take a
 /// compile-time reference. Register a draw at a named
 /// <see cref="OwnedPassSlot"/>; Anomaly owns the Harmony prefixes and the
 /// unbind (Rich HUD). C# callbacks with <see cref="OwnedPassPhase.BeforeFullscreen"/>
@@ -21,7 +21,7 @@ namespace ClientPlugin.Shaders;
 /// calls <see cref="ClaimUpscale"/> then <see cref="NotifyUpscaleComplete"/>
 /// with the dest so AfterUpscale reads catalog <c>upscaledColor</c>.
 /// </summary>
-public static class OwnedPassRegistry
+public static class Dx11OwnedPassRegistry
 {
     static readonly object Gate = new();
     static readonly HashSet<string> LoggedWarnings = new();
@@ -85,7 +85,7 @@ public static class OwnedPassRegistry
                 }
             }
 
-            return FullscreenPassRegistry.HasPolicy(OwnedPassSlot.AfterUpscale, TemporalPolicy.Display);
+            return Dx11FullscreenPassRegistry.HasPolicy(OwnedPassSlot.AfterUpscale, TemporalPolicy.Display);
         }
     }
 
@@ -113,7 +113,7 @@ public static class OwnedPassRegistry
     {
         get
         {
-            var buf = BufferCatalog.Active(BufferCatalog.UpscaledColor);
+            var buf = Dx11BufferCatalog.Active(Dx11BufferCatalog.UpscaledColor);
             return buf != null && buf.IsAvailable;
         }
     }
@@ -187,7 +187,7 @@ public static class OwnedPassRegistry
     {
         if (!TryParseSlot(slot, out var parsed))
             return false;
-        if (FullscreenPassRegistry.HasSlot(parsed))
+        if (Dx11FullscreenPassRegistry.HasSlot(parsed))
             return true;
         lock (Gate)
         {
@@ -332,7 +332,7 @@ public static class OwnedPassRegistry
         }
 
         var size = MyRender11.ViewportResolution;
-        BufferCatalog.PublishUpscaledColor(color, size.X, size.Y);
+        Dx11BufferCatalog.PublishUpscaledColor(color, size.X, size.Y);
         lock (Gate)
             RefreshStatusUnlocked();
         RenderTrace.Note("NotifyUpscale");
@@ -341,20 +341,20 @@ public static class OwnedPassRegistry
 
     internal static void BeginFrame()
     {
-        CatalogImages.Flush();
-        OpaqueLightingOwnership.BeginFrame();
+        Dx11CatalogImages.Flush();
+        Dx11OpaqueLightingOwnership.BeginFrame();
         lock (Gate)
         {
             upscaleNotified = false;
             notifiedColor = null;
         }
 
-        BufferCatalog.ClearUpscaledColor();
-        TonemapInputs.BeginFrame();
+        Dx11BufferCatalog.ClearUpscaledColor();
+        Dx11TonemapInputs.BeginFrame();
         OwnedBuffersPass.BeginFrame();
         lock (Gate)
             RefreshStatusUnlocked();
-        FrameTemporal.BeginFrame();
+        Dx11FrameTemporal.BeginFrame();
         TemporalParticipation.BeginFrame();
     }
 
@@ -484,7 +484,7 @@ public static class OwnedPassRegistry
         if (slot == OwnedPassSlot.AfterLighting &&
             Dx11ProductDemand.Wants(ClientPlugin.Contracts.OwnedProducts.ReactiveMask))
             TemporalParticipation.EnsureReactive(rc);
-        var hasFullscreen = FullscreenPassRegistry.HasSlot(slot);
+        var hasFullscreen = Dx11FullscreenPassRegistry.HasSlot(slot);
         Registration[] snapshot;
         lock (Gate)
         {
@@ -521,7 +521,7 @@ public static class OwnedPassRegistry
             return;
         }
 
-        FrameTemporal.EnsureSnapshot();
+        Dx11FrameTemporal.EnsureSnapshot();
         var output = outputResolution ?? (slot == OwnedPassSlot.AfterUpscale);
         InvokeSnapshot(snapshot, OwnedPassPhase.BeforeFullscreen, slot, rc, output);
         if (IsHdrSlot(slot))
@@ -532,7 +532,7 @@ public static class OwnedPassRegistry
         }
         try
         {
-            FullscreenPassRegistry.Run(slot, rc, dest, output, scene);
+            Dx11FullscreenPassRegistry.Run(slot, rc, dest, output, scene);
         }
         catch (Exception e)
         {
@@ -587,8 +587,8 @@ public static class OwnedPassRegistry
     internal static void OnResolutionChanged()
     {
         TemporalParticipation.OnResolutionChanged();
-        FullscreenPassRegistry.OnResolutionChanged();
-        BufferCatalog.ClearUpscaledColor();
+        Dx11FullscreenPassRegistry.OnResolutionChanged();
+        Dx11BufferCatalog.ClearUpscaledColor();
         BufferCatalogLifetime.NotifyResolutionChanged();
         lock (Gate)
             RefreshStatusUnlocked();
@@ -597,8 +597,8 @@ public static class OwnedPassRegistry
     internal static void Release()
     {
         TemporalParticipation.Release();
-        FrameTemporal.Release();
-        FullscreenPassRegistry.Release();
+        Dx11FrameTemporal.Release();
+        Dx11FullscreenPassRegistry.Release();
         BufferCatalogLifetime.NotifyDeviceEnd();
         lock (Gate)
         {
@@ -607,7 +607,7 @@ public static class OwnedPassRegistry
             RefreshStatusUnlocked();
         }
 
-        BufferCatalog.ClearUpscaledColor();
+        Dx11BufferCatalog.ClearUpscaledColor();
     }
 
     internal static bool TryParseSlot(string name, out OwnedPassSlot slot)
@@ -671,7 +671,7 @@ public static class OwnedPassRegistry
         sb.Append("upscale=");
         sb.Append(string.IsNullOrEmpty(upscaleConsumerId) ? "none" : upscaleConsumerId);
         sb.Append(" upscaledColor=");
-        var buf = BufferCatalog.Active(BufferCatalog.UpscaledColor);
+        var buf = Dx11BufferCatalog.Active(Dx11BufferCatalog.UpscaledColor);
         if (buf != null && buf.IsAvailable)
             sb.Append(buf.Width).Append('x').Append(buf.Height);
         else
@@ -689,7 +689,7 @@ public static class OwnedPassRegistry
         }
 
         if (!display)
-            display = FullscreenPassRegistry.HasPolicy(OwnedPassSlot.AfterUpscale, TemporalPolicy.Display);
+            display = Dx11FullscreenPassRegistry.HasPolicy(OwnedPassSlot.AfterUpscale, TemporalPolicy.Display);
         sb.Append(display ? "yes" : "no");
         sb.Append(" dest=");
         sb.Append(DisplayDest.StatusLine);
@@ -706,7 +706,7 @@ public static class OwnedPassRegistry
             var reg = snapshot[i];
             if (reg.Phase != phase)
                 continue;
-            if (!OpaqueLightingOwnership.ShouldRun(reg.Id))
+            if (!Dx11OpaqueLightingOwnership.ShouldRun(reg.Id))
                 continue;
             RenderTrace.Begin(reg.Id);
             try

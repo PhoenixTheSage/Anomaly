@@ -628,7 +628,7 @@ support. `FullscreenExecutionSupported`, `PortablePreparationSupported` and
 features. `NamedStageExecutionSupported` and `SameDrawAttachmentsSupported`
 remain false for the current Vulkan adapter. Support flags never imply an
 activated registration or current-frame production; use program state and
-native execution evidence separately. The legacy DX11 companion's public APIs
+native execution evidence separately. The DX11 framework's public APIs
 retain their existing signatures.
 
 

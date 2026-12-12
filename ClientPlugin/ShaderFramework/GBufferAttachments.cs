@@ -138,7 +138,7 @@ public static class GBufferAttachments
         }
 
         if (refresh)
-            ShaderPackRegistry.RefreshFingerprint();
+            Dx11ShaderPackRegistry.RefreshFingerprint();
     }
 
     public static bool TryGet(string name, out GBufferAttachment info)
@@ -237,7 +237,7 @@ public static class GBufferAttachments
 
     internal static int LightingSrvSlot(int svTarget)
     {
-        return ShaderBindRegistry.LightingAttachBase + (svTarget - FirstExtraTarget);
+        return Dx11ShaderBindRegistry.LightingAttachBase + (svTarget - FirstExtraTarget);
     }
 
     internal static void ForEachColorSrv(Action<string, int, ISrvBindable> visit)

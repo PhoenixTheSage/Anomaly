@@ -56,16 +56,16 @@ public static class PointLightCatalog
 
         LightsPublished.Publish(lights, Count(lights));
         TilesPublished.Publish(tiles, Count(tiles));
-        BufferCatalog.Set(BufferCatalog.PointLights, LightsPublished);
-        BufferCatalog.Set(BufferCatalog.TileIndices, TilesPublished);
+        Dx11BufferCatalog.Set(Dx11BufferCatalog.PointLights, LightsPublished);
+        Dx11BufferCatalog.Set(Dx11BufferCatalog.TileIndices, TilesPublished);
     }
 
     internal static void Clear()
     {
         LightsPublished.Clear();
         TilesPublished.Clear();
-        BufferCatalog.Set(BufferCatalog.PointLights, null);
-        BufferCatalog.Set(BufferCatalog.TileIndices, null);
+        Dx11BufferCatalog.Set(Dx11BufferCatalog.PointLights, null);
+        Dx11BufferCatalog.Set(Dx11BufferCatalog.TileIndices, null);
     }
 
     internal static void Release()
@@ -92,11 +92,11 @@ public static class PointLightCatalog
     /// </summary>
     public static ISrvBindable SrvOrDummy(string catalogName)
     {
-        var buf = BufferCatalog.Active(catalogName);
+        var buf = Dx11BufferCatalog.Active(catalogName);
         if (buf != null && buf.IsAvailable && buf.Srv is ISrvBindable live)
             return live;
         EnsureDummy();
-        if (string.Equals(catalogName, BufferCatalog.PointLights, StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(catalogName, Dx11BufferCatalog.PointLights, StringComparison.OrdinalIgnoreCase))
             return dummyLights;
         return dummyTiles;
     }

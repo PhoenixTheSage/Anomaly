@@ -64,41 +64,41 @@ internal static class SharedVolumetricRenderer
 
     internal static void Install()
     {
-        OwnedPassRegistry.Register("Anomaly.Volumes.Prepare",OwnedPassSlot.AfterAtmosphere,int.MaxValue,
+        Dx11OwnedPassRegistry.Register("Anomaly.Volumes.Prepare",OwnedPassSlot.AfterAtmosphere,int.MaxValue,
             TemporalPolicy.InColor,Prepare,OwnedPassPhase.BeforeFullscreen);
-        OwnedPassRegistry.Register("Anomaly.Volumes.Composite",OwnedPassSlot.AfterAtmosphere,int.MinValue,
+        Dx11OwnedPassRegistry.Register("Anomaly.Volumes.Composite",OwnedPassSlot.AfterAtmosphere,int.MinValue,
             TemporalPolicy.InColor|TemporalPolicy.Reactive,Composite,OwnedPassPhase.AfterFullscreen);
         // CameraVelocityPass publishes after the geometry scheduler. Overlay later,
         // at BeforeTonemap, so camera motion cannot overwrite volume motion.
-        OwnedPassRegistry.Register("Anomaly.Volumes.Motion",OwnedPassSlot.BeforeTonemap,int.MinValue,
+        Dx11OwnedPassRegistry.Register("Anomaly.Volumes.Motion",OwnedPassSlot.BeforeTonemap,int.MinValue,
             TemporalPolicy.ContributeVelocity,ContributeMotion,OwnedPassPhase.BeforeFullscreen);
     }
     internal static void BeginFrame()
     {
         prepared=false; Volume.BeginFrame(); ColorRecovery.Reset(); VelocityRecovery.Reset();
         recoveryVelocity = null; recoveryVelocitySrv = null;
-        try { VolumetricMediumRegistry.ResetIntervals(); }
+        try { Dx11VolumetricMediumRegistry.ResetIntervals(); }
         catch (Exception e) { Fail(e); }
-        foreach(var name in ProductNames) BufferCatalog.Set(name,null);
+        foreach(var name in ProductNames) Dx11BufferCatalog.Set(name,null);
     }
     internal static void BeforeScheduler()
     {
         var rc=MyRender11.RC;
         LightTimer.Poll(rc.DeviceContext); InjectionTimer.Poll(rc.DeviceContext); ReconstructionTimer.Poll(rc.DeviceContext);
         DirectionalVolumeShadows.Requested=false;
-        if(!VolumetricMediumRegistry.Requested || MyRender11.MultisamplingEnabled || (nextShaderAttempt!=0 && unchecked(Environment.TickCount-nextShaderAttempt)<0)) return;
-        var media=VolumetricMediumRegistry.Capture(out _);
+        if(!Dx11VolumetricMediumRegistry.Requested || MyRender11.MultisamplingEnabled || (nextShaderAttempt!=0 && unchecked(Environment.TickCount-nextShaderAttempt)<0)) return;
+        var media=Dx11VolumetricMediumRegistry.Capture(out _);
         if(media.Length==0 || media.Any(m=>!m.ParametersSet)) return;
         try { EnsureShaders(media); DirectionalVolumeShadows.Requested=true; }
         catch(Exception e) { nextShaderAttempt=unchecked(Environment.TickCount+5000); Fail(e); }
     }
     static void Prepare(OwnedPassContext context)
     {
-        if(!VolumetricMediumRegistry.Requested) { history=false; return; }
+        if(!Dx11VolumetricMediumRegistry.Requested) { history=false; return; }
         if(MyRender11.MultisamplingEnabled) { Fail(new InvalidOperationException("MSAA unsupported")); return; }
-        if(!DirectionalVolumeShadows.IsValid(FrameTemporal.FrameIndex)) { history=false; VolumetricMediumRegistry.SetStatus(DirectionalVolumeShadows.Status); return; }
+        if(!DirectionalVolumeShadows.IsValid(Dx11FrameTemporal.FrameIndex)) { history=false; Dx11VolumetricMediumRegistry.SetStatus(DirectionalVolumeShadows.Status); return; }
         var rc=context.Rc;
-        var media=VolumetricMediumRegistry.Capture(out long revision,out long capturedHistoryRevision,out int quality,out float distance,out int debugView);
+        var media=Dx11VolumetricMediumRegistry.Capture(out long revision,out long capturedHistoryRevision,out int quality,out float distance,out int debugView);
         if(media.Length==0 || media.Any(m=>!m.ParametersSet)) return;
         try
         {
@@ -108,22 +108,22 @@ internal static class SharedVolumetricRenderer
             Interiors.Upload(VolumetricInteriorSnapshot.Capture(),camera,rc);
             var planet=PlanetAtmosphere.Copy();
             bool useHistory=history && interiorRevision==Interiors.Revision && epoch==Volume.Epoch && historyRevision==capturedHistoryRevision &&
-                FrameTemporal.HistoryValid && FrameTemporal.SafetyScale>.8f && previousPlanet==planet.Center;
+                Dx11FrameTemporal.HistoryValid && Dx11FrameTemporal.SafetyScale>.8f && previousPlanet==planet.Center;
             double time=MyCommon.FrameTime.Seconds;
             float dt=(float)Math.Max(0,Math.Min(.1,time-previousTime));
             var projection=MyRender11.Environment.Matrices.Projection;
-            var sun=FrameTemporal.SunToward;
-            var sunColor=FrameTemporal.SunColor*FrameTemporal.SunDiffuse;
-            var ambient=FrameTemporal.SkyAmbient;
+            var sun=Dx11FrameTemporal.SunToward;
+            var sunColor=Dx11FrameTemporal.SunColor*Dx11FrameTemporal.SunDiffuse;
+            var ambient=Dx11FrameTemporal.SkyAmbient;
             var lightToCamera=MatrixD.Invert(DirectionalVolumeShadows.WorldToShadow[2])*MatrixD.CreateTranslation(-camera);
             var frame=new Frame {
-                CameraToWorld=FrameTemporal.CameraToWorld,CurrentProjection=FrameTemporal.UnjitteredViewProj,
-                PreviousProjection=FrameTemporal.PrevViewProj,LightToCamera=(Matrix)lightToCamera,
+                CameraToWorld=Dx11FrameTemporal.CameraToWorld,CurrentProjection=Dx11FrameTemporal.UnjitteredViewProj,
+                PreviousProjection=Dx11FrameTemporal.PrevViewProj,LightToCamera=(Matrix)lightToCamera,
                 Grid=new Vector4(Volume.Width,Volume.Height,Volume.Slices,distance),
-                Screen=new Vector4(context.Width,context.Height,FrameTemporal.ProjScale.X,FrameTemporal.ProjScale.Y),
+                Screen=new Vector4(context.Width,context.Height,Dx11FrameTemporal.ProjScale.X,Dx11FrameTemporal.ProjScale.Y),
                 Sun=new Vector4(sun,47999),SunEnergy=new Vector4(sunColor,projection.M43),Ambient=new Vector4(ambient,projection.M33),
-                Temporal=new Vector4(dt,useHistory?1:0,FrameTemporal.FrameIndex,debugView),
-                CameraDelta=new Vector4(FrameTemporal.CameraDelta,0),
+                Temporal=new Vector4(dt,useHistory?1:0,Dx11FrameTemporal.FrameIndex,debugView),
+                CameraDelta=new Vector4(Dx11FrameTemporal.CameraDelta,0),
                 Control=new Vector4(media.Length,Interiors.GridCount,lightTau.Texture.Description.Width,lightTau.Texture.Description.Depth)
             };
             var shadows=new Shadows {
@@ -163,10 +163,10 @@ internal static class SharedVolumetricRenderer
             // Capture the scene before legacy fullscreen programs clip their near interval.
             // On a failed composite, restore it and replay those programs unsuppressed.
             CaptureRecovery(rc);
-            if(!VolumetricMediumRegistry.Commit(FrameTemporal.FrameIndex,revision,true,true,Interiors.Complete,true,media)) return;
+            if(!Dx11VolumetricMediumRegistry.Commit(Dx11FrameTemporal.FrameIndex,revision,true,true,Interiors.Complete,true,media)) return;
             // Only change legacy intervals after every shared draw has recorded successfully.
             foreach(var m in media) m.Interval?.Invoke(distance);
-            prepared=true; preparedFrame=FrameTemporal.FrameIndex;
+            prepared=true; preparedFrame=Dx11FrameTemporal.FrameIndex;
             preparedQuality=quality; preparedProviders=media.Length; preparedDistance=distance;
             rc.DeviceContext.CopyResource(Volume.Source.Texture,Volume.History.Texture);
             rc.DeviceContext.CopyResource(Volume.Coefficients.Texture,previousCoefficients.Texture);
@@ -177,7 +177,7 @@ internal static class SharedVolumetricRenderer
         catch(Exception e)
         {
             Fail(e);
-            try { VolumetricMediumRegistry.ResetIntervals(); }
+            try { Dx11VolumetricMediumRegistry.ResetIntervals(); }
             catch (Exception reset) { MyLog.Default.WriteLine("Anomaly volume interval recovery: " + reset); }
             if(RenderTrace.IsLostDevice(e)) throw;
         }
@@ -185,14 +185,14 @@ internal static class SharedVolumetricRenderer
     }
     static void Composite(OwnedPassContext context)
     {
-        if(!prepared || preparedFrame!=FrameTemporal.FrameIndex) return;
+        if(!prepared || preparedFrame!=Dx11FrameTemporal.FrameIndex) return;
         var rc=context.Rc;
         try
         {
             var error = VolumeCompositeRecovery.Execute(() => CompositePrepared(rc),
                 () => RestoreRecovery(rc),
-                () => { prepared = false; history = false; Volume.BeginFrame(); VolumetricMediumRegistry.ResetIntervals(); },
-                () => FullscreenPassRegistry.Run(OwnedPassSlot.AfterAtmosphere, rc, null, false),
+                () => { prepared = false; history = false; Volume.BeginFrame(); Dx11VolumetricMediumRegistry.ResetIntervals(); },
+                () => Dx11FullscreenPassRegistry.Run(OwnedPassSlot.AfterAtmosphere, rc, null, false),
                 RenderTrace.IsLostDevice);
             if (error != null) { Fail(error); return; }
             // A diagnostic failure must not revoke an already-composited frame.
@@ -202,7 +202,7 @@ internal static class SharedVolumetricRenderer
         catch(Exception e)
         {
             Fail(e);
-            try { VolumetricMediumRegistry.ResetIntervals(); }
+            try { Dx11VolumetricMediumRegistry.ResetIntervals(); }
             catch (Exception reset) { MyLog.Default.WriteLine("Anomaly volume interval recovery: " + reset); }
             if(RenderTrace.IsLostDevice(e)) throw;
         }
@@ -218,7 +218,7 @@ internal static class SharedVolumetricRenderer
             rc.PixelShader.SetSrv(0,reactive);
             Draw(rc,compositeShader,TemporalParticipation.ReactiveRtv as IRtvBindable,null,maxBlend);
             rc.ClearState();
-            Volume.Publish(FrameTemporal.FrameIndex);
+            Volume.Publish(Dx11FrameTemporal.FrameIndex);
             Publish("volumeScatteringTransmittance",new VolumeBindable(Volume.ScatteringTransmittance));
             Publish("volumeMotion",motion); Publish("volumeReactive",reactive);
             Publish("volumeRepresentativeDepth",new TextureBindable(Volume.RepresentativeDepth,Volume.DepthSrv));
@@ -229,13 +229,13 @@ internal static class SharedVolumetricRenderer
 
     static void ReportActive()
     {
-            VolumetricMediumRegistry.SetActiveStatus(ActiveStatus);
+            Dx11VolumetricMediumRegistry.SetActiveStatus(ActiveStatus);
 #if DEBUG
             if (!LogVolumeSamples) return;
             int now=Environment.TickCount;
             if(!diagnosticWritten || unchecked((uint)(now-lastDiagnosticTick))>=10000) {
                 diagnosticWritten=true; lastDiagnosticTick=now;
-                MyLog.Default.WriteLine("Anomaly volume sample: frame="+FrameTemporal.FrameIndex+
+                MyLog.Default.WriteLine("Anomaly volume sample: frame="+Dx11FrameTemporal.FrameIndex+
                     " size="+outputWidth+"x"+outputHeight+" quality="+preparedQuality+" providers="+preparedProviders+
                     " distance="+preparedDistance.ToString(System.Globalization.CultureInfo.InvariantCulture)+
                     " shadowsMs="+Timing(DirectionalVolumeShadows.GpuMilliseconds)+" lightMs="+Timing(LightTimer.LastMilliseconds)+
@@ -250,7 +250,7 @@ internal static class SharedVolumetricRenderer
         ColorRecovery.Capture(MyRender11.DeviceInstance, rc.DeviceContext, MyGBuffer.Main?.LBuffer?.Resource as Texture2D);
         if (!ColorRecovery.Captured) throw new InvalidOperationException("Volume scene checkpoint unavailable");
         TemporalParticipation.CaptureRecovery(rc);
-        FullscreenPassRegistry.CaptureVolumeRecovery(rc);
+        Dx11FullscreenPassRegistry.CaptureVolumeRecovery(rc);
         recoveryVelocity = VelocityRegistry.Active;
         recoveryVelocitySrv = recoveryVelocity?.Srv;
         recoveryVelocityNative = recoveryVelocity?.NativeResource ?? IntPtr.Zero;
@@ -265,23 +265,23 @@ internal static class SharedVolumetricRenderer
         rc.ClearState();
         ColorRecovery.Restore(rc.DeviceContext);
         TemporalParticipation.RestoreRecovery(rc);
-        FullscreenPassRegistry.RestoreVolumeRecovery(rc);
+        Dx11FullscreenPassRegistry.RestoreVolumeRecovery(rc);
         VelocityRecovery.Restore(rc.DeviceContext);
         if (ReferenceEquals(recoveryVelocity, CameraVelocityBuffer.Instance))
             CameraVelocityBuffer.Instance.Publish(recoveryVelocitySrv, recoveryVelocityNative,
                 recoveryVelocityWidth, recoveryVelocityHeight, recoveryVelocityHistory);
         if (recoveryVelocity != null) VelocityRegistry.SetActive(recoveryVelocity);
-        foreach (var name in ProductNames) BufferCatalog.Set(name, null);
+        foreach (var name in ProductNames) Dx11BufferCatalog.Set(name, null);
         rc.ClearState();
     }
     static string Timing(double value)=>double.IsNaN(value)?"pending":value.ToString("F2",System.Globalization.CultureInfo.InvariantCulture);
     static void ContributeMotion(OwnedPassContext context)
-    { if(Volume.Matches(FrameTemporal.FrameIndex,Volume.Epoch)) context.ContributeVelocity(velocity,velocityMask); }
-    static void Publish(string name,ISrvBindable resource) => BufferCatalog.Set(name,new FrameProduct(resource,FrameTemporal.FrameIndex,Volume.Epoch));
+    { if(Volume.Matches(Dx11FrameTemporal.FrameIndex,Volume.Epoch)) context.ContributeVelocity(velocity,velocityMask); }
+    static void Publish(string name,ISrvBindable resource) => Dx11BufferCatalog.Set(name,new FrameProduct(resource,Dx11FrameTemporal.FrameIndex,Volume.Epoch));
     static void Fail(Exception e)
     {
         prepared=false; history=false; Volume.BeginFrame();
-        VolumetricMediumRegistry.SetStatus("Shared volume fallback: "+e.Message);
+        Dx11VolumetricMediumRegistry.SetStatus("Shared volume fallback: "+e.Message);
         if(lastError!=e.Message) { lastError=e.Message; MyLog.Default.WriteLine("Anomaly volumetrics: "+e); }
     }
     static void Write<T>(MyRenderContext rc,IConstantBuffer buffer,ref T data) where T:struct
@@ -303,7 +303,7 @@ internal static class SharedVolumetricRenderer
         srvs[23]=Interiors.Grids.Srv; srvs[24]=Interiors.Cells.Srv;
         for(int i=0;i<media.Length;i++) for(int j=0;j<media[i].CatalogBindings.Length;j++)
         {
-            var buffer=BufferCatalog.Active(media[i].CatalogBindings[j]);
+            var buffer=Dx11BufferCatalog.Active(media[i].CatalogBindings[j]);
             if(!buffer.IsAvailable || !(buffer.Srv is ISrvBindable resource)) throw new InvalidOperationException("Missing medium texture: "+media[i].CatalogBindings[j]);
             srvs[32+i*3+j]=resource.Srv;
         }
@@ -417,17 +417,17 @@ internal static class SharedVolumetricRenderer
 #endif
         Volume.Dispose(); Interiors.Dispose(); ReleaseShaders(); ReleaseTargets();
         ColorRecovery.Dispose(); VelocityRecovery.Dispose(); recoveryVelocity = null; recoveryVelocitySrv = null;
-        FullscreenPassRegistry.ReleaseVolumeRecovery();
+        Dx11FullscreenPassRegistry.ReleaseVolumeRecovery();
         lightTau?.Dispose();previousCoefficients?.Dispose();previousDepthSrv?.Dispose();previousDepth?.Dispose();
         lightTau=previousCoefficients=null;previousDepthSrv=null;previousDepth=null;
         LightTimer.Dispose();InjectionTimer.Dispose();ReconstructionTimer.Dispose();
-        foreach(var name in ProductNames) BufferCatalog.Set(name,null);
+        foreach(var name in ProductNames) Dx11BufferCatalog.Set(name,null);
     }
     sealed class FrameProduct : ISharedBuffer
     {
         readonly ISrvBindable resource; readonly uint frame; readonly long epoch;
         internal FrameProduct(ISrvBindable resource,uint frame,long epoch) { this.resource=resource;this.frame=frame;this.epoch=epoch; }
-        public bool IsAvailable=>frame==FrameTemporal.FrameIndex && Volume.Matches(frame,epoch);
+        public bool IsAvailable=>frame==Dx11FrameTemporal.FrameIndex && Volume.Matches(frame,epoch);
         public object Srv=>IsAvailable?resource:null;
         public IntPtr NativeResource=>IsAvailable?resource.Resource.NativePointer:IntPtr.Zero;
         public int Width=>resource.Size.X;

@@ -50,8 +50,8 @@ static class Program
             }
             var core = Assembly.LoadFrom(Path.Combine(build, "Anomaly.dll"));
             if(mode=="snapshot") {
-                var native=Assembly.LoadFrom(Path.Combine(build,"Anomaly.Dx11.dll"));
-                var registry=native.GetType("ClientPlugin.Shaders.ShaderPackRegistry");
+                var native=core /* the DX11 framework shares Anomaly.dll */;
+                var registry=native.GetType("ClientPlugin.Shaders.Dx11ShaderPackRegistry");
                 string root=Path.Combine(Path.GetTempPath(),"AnomalySnapshot-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(root);
                 try {
                     File.WriteAllText(Path.Combine(root,"anomaly.json"),"{\"id\":\"snapshot.fixture\",\"passes\":[{\"id\":\"snapshot.color\",\"slot\":\"AfterLighting\",\"file\":\"color.hlsl\"}]}");
@@ -79,7 +79,7 @@ static class Program
                     Call(guest,"UnregisterRoot","snapshot.fixture");
                 } finally {if(Path.GetFullPath(root).StartsWith(Path.GetFullPath(Path.GetTempPath()),StringComparison.OrdinalIgnoreCase))Directory.Delete(root,true);}
             } else if(mode=="portable") {
-                var native=Assembly.LoadFrom(Path.Combine(build,"Anomaly.Dx11.dll"));
+                var native=core /* the DX11 framework shares Anomaly.dll */;
                 Call(core.GetType("ClientPlugin.Backend.Dx11Call"),"Bind",native);
                 var owned=core.GetType("ClientPlugin.Shaders.OwnedPassRegistry");object received=null;
                 var packApi=core.GetType("ClientPlugin.Shaders.ShaderPackRegistry");
@@ -90,7 +90,7 @@ static class Program
                 Call(core.GetType("ClientPlugin.Backend.PortablePassRegistry"),"BindDx11",new object[]{null});
                 capabilities=Call(packApi,"GetCapabilities");
                 Check((bool)capabilities.GetType().GetProperty("PortableCommandsSupported").GetValue(capabilities),"DX11 capabilities identify the portable executor");
-                var nativeOwned=native.GetType("ClientPlugin.Shaders.OwnedPassRegistry");
+                var nativeOwned=native.GetType("ClientPlugin.Shaders.Dx11OwnedPassRegistry");
                 var registrations=(System.Collections.IList)nativeOwned.GetField("Passes",Static).GetValue(null);
                 Check(registrations.Count==1,"pending portable registration binds once to DX11");
                 var slot=native.GetType("ClientPlugin.Shaders.OwnedPassSlot");var policy=native.GetType("ClientPlugin.Shaders.TemporalPolicy");
@@ -105,47 +105,20 @@ static class Program
                 host.GetField("choice",Static).SetValue(null,1);capabilities=Call(packApi,"GetCapabilities");
                 Check(!(bool)capabilities.GetType().GetProperty("NamedStageExecutionSupported").GetValue(capabilities) && !(bool)capabilities.GetType().GetProperty("SameDrawAttachmentsSupported").GetValue(capabilities),"Vulkan capabilities do not advertise unimplemented named-stage activation or same-draw attachments");
                 host.GetField("choice",Static).SetValue(null,0);
-            } else if (mode == "lookup") {
-                string scratch = Path.Combine(Path.GetTempPath(), "SsgiLookup-" + Guid.NewGuid().ToString("N"));
-                string edition = Path.Combine(scratch, tfm == "net48" ? "Legacy" : "Interim");
-                string path = Path.Combine(edition, "DevFolder", "StarCpt-Prism.SSGI-fixture", "Bin", "plugin.dll");
-                Directory.CreateDirectory(Path.GetDirectoryName(path));
-                Directory.CreateDirectory(Path.Combine(edition, "Sources"));
-                File.WriteAllText(Path.Combine(edition, "Sources", "sources.xml"), "<SourcesConfig><LocalPlugin><Folder>T:\\Cursor Projects\\Prism.SSGI</Folder><File>plugin.xml</File></LocalPlugin></SourcesConfig>");
-                try {
-                using (var module = ModuleDefinition.ReadModule(Path.Combine(@"T:\Cursor Projects\Prism.SSGI\ClientPlugin\bin\Debug", tfm, "Prism.SSGI.dll"), new ReaderParameters { AssemblyResolver = resolver })) {
-                    module.Assembly.Name.Name = "SSGI.PulsarDx11Regression";
-                    module.Write(path);
-                }
-                var caller = Assembly.LoadFrom(path);
-                string found = (string)Call(core.GetType("ClientPlugin.Backend.SatelliteLookup"), "Find", "Prism.SSGI.Dx11.dll", caller);
-                Check(File.Exists(found) && found.Contains(@"Prism.SSGI\ClientPlugin\bin"), "source-mode SSGI companion lookup: " + found);
-                var loader = caller.GetType("ClientPlugin.SatelliteAssembly");
-                var companion = (Assembly)loader.GetMethod("Load", Static).Invoke(null, new object[] { found, caller });
-                Check(companion.GetReferencedAssemblies().Any(a => a.FullName == caller.FullName), "SSGI companion references the live Pulsar core identity");
-                Check(!AppDomain.CurrentDomain.GetAssemblies().Any(a => a.GetName().Name == "Prism.SSGI"), "source-mode lookup/load creates no second settings core");
-                var lookup = core.GetType("ClientPlugin.Backend.SatelliteLookup");
-                Check((bool)Call(lookup, "IdMatches", @"T:\Cursor Projects\SE-DLSS\SpaceEngineersDLSS.xml", "B6469FEE-83BF-44A9-93F9-B4A252527C35-fixture"), "GUID lookup remains compatible with working DLSS");
-                Check(!(bool)Call(lookup, "IdMatches", @"T:\Cursor Projects\Prism.SSGI\plugin.xml", "StarCpt-Prism.SSGIExtra-fixture"), "lookup rejects a different pack with a common prefix");
-                } finally {
-                    // The sole deletion target is the unique test directory we created.
-                    if (Path.GetFullPath(scratch).StartsWith(Path.GetFullPath(Path.GetTempPath()), StringComparison.OrdinalIgnoreCase))
-                        try { Directory.Delete(scratch, true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
-                }
             } else {
                 var host = core.GetType("ClientPlugin.Backend.RenderHost");
                 var facade = core.GetType("ClientPlugin.Buffers.BufferCatalog");
                 int resolution = 0, end = 0;
                 // Registration during LoadAssets must survive the pending route.
                 if (mode != "baseline") Call(facade, "RegisterLifetime", "probe", (Action)(() => resolution++), (Action)(() => end++));
-                var native = Assembly.LoadFrom(Path.Combine(build, "Anomaly.Dx11.dll"));
+                var native = core /* the DX11 framework shares Anomaly.dll */;
                 Call(core.GetType("ClientPlugin.Backend.Dx11Call"), "Bind", native);
                 host.GetField("committed", Static).SetValue(null, true);
                 host.GetField("choice", Static).SetValue(null, 0);
                 Call(facade, "ApplyDeferred");
                 var ssgi = Assembly.LoadFrom(Path.Combine(@"T:\Cursor Projects\Prism.SSGI\ClientPlugin\bin\Debug", tfm, "Prism.SSGI.dll"));
                 Call(ssgi.GetType("ClientPlugin.SSGI.SsgiGuest"), "DisableForDx11");
-                var enabled = (System.Collections.IDictionary)native.GetType("ClientPlugin.Shaders.FullscreenPassRegistry").GetField("PackEnabledById", Static).GetValue(null);
+                var enabled = (System.Collections.IDictionary)native.GetType("ClientPlugin.Shaders.Dx11FullscreenPassRegistry").GetField("PackEnabledById", Static).GetValue(null);
                 foreach (string id in new[] { "temporal", "moments", "composite", "prevDepth", "prevNormal", "atrous0", "atrous1", "atrous2", "atrous3" })
                     Check(enabled["prism.ssgi." + id] is false, "DX11 suppresses duplicate guest stage " + id);
                 Check(!enabled.Contains("prism.ssgi.trace"), "DX11 suppression preserves the shared trace pass");

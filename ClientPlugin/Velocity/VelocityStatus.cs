@@ -22,12 +22,12 @@ public static class VelocityStatus
             sb.Append("Compile intercept: ").AppendLine(FormatInterceptSummary());
             sb.Append("Keen GBuffer patch: ").AppendLine(KeenShaderGuard.StatusLine);
             sb.Append("Rich HUD: ").AppendLine(RichHudSupport.StatusLine);
-            sb.Append("Shader packs: ").AppendLine(ShaderPackRegistry.StatusLine);
+            sb.Append("Shader packs: ").AppendLine(Dx11ShaderPackRegistry.StatusLine);
             sb.Append("GBuffer attachments: ").AppendLine(GBufferAttachments.StatusLine);
-            sb.Append("Pass binds: ").AppendLine(ShaderBindRegistry.StatusLine);
-            sb.Append("Owned passes: ").AppendLine(OwnedPassRegistry.StatusLine);
-            sb.Append("Color bus: ").AppendLine(OwnedPassRegistry.ColorStatusLine);
-            sb.Append("Fullscreen: ").AppendLine(FullscreenPassRegistry.StatusLine);
+            sb.Append("Pass binds: ").AppendLine(Dx11ShaderBindRegistry.StatusLine);
+            sb.Append("Owned passes: ").AppendLine(Dx11OwnedPassRegistry.StatusLine);
+            sb.Append("Color bus: ").AppendLine(Dx11OwnedPassRegistry.ColorStatusLine);
+            sb.Append("Fullscreen: ").AppendLine(Dx11FullscreenPassRegistry.StatusLine);
             sb.Append("Owned buffers: ").AppendLine(OwnedBuffersPass.StatusLine);
             sb.Append("Product demand: ").AppendLine(Dx11ProductDemand.Current.ToString());
             sb.Append("Velocity service: ").Append(cfg != null ? cfg.VelocitySource.ToString() : "—")
@@ -134,10 +134,10 @@ public static class VelocityStatus
 
     static string FormatTemporal()
     {
-        return "frame=" + FrameTemporal.FrameIndex
-            + " jitter=" + FrameTemporal.JitterX.ToString("0.###") + "," +
-            FrameTemporal.JitterY.ToString("0.###")
-            + " history=" + (FrameTemporal.HistoryValid ? "yes" : "no");
+        return "frame=" + Dx11FrameTemporal.FrameIndex
+            + " jitter=" + Dx11FrameTemporal.JitterX.ToString("0.###") + "," +
+            Dx11FrameTemporal.JitterY.ToString("0.###")
+            + " history=" + (Dx11FrameTemporal.HistoryValid ? "yes" : "no");
     }
 
     static string FormatCameraPass()

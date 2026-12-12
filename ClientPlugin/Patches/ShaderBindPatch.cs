@@ -48,9 +48,9 @@ static class LightingPointBindPatch
     static MethodBase TargetMethod() =>
         AccessTools.Method(typeof(MyLightsRendering), "RenderPointlightsTiled");
 
-    static void Prefix(MyRenderContext rc) => ShaderBindRegistry.Bind(rc, ShaderStages.LightingPoint);
+    static void Prefix(MyRenderContext rc) => Dx11ShaderBindRegistry.Bind(rc, ShaderStages.LightingPoint);
 
-    static void Postfix(MyRenderContext rc) => ShaderBindRegistry.Unbind(rc, ShaderStages.LightingPoint);
+    static void Postfix(MyRenderContext rc) => Dx11ShaderBindRegistry.Unbind(rc, ShaderStages.LightingPoint);
 }
 
 [HarmonyPatch]
@@ -61,9 +61,9 @@ static class LightingSpotBindPatch
     static MethodBase TargetMethod() =>
         AccessTools.Method(typeof(MyLightsRendering), "RenderSpotlights");
 
-    static void Prefix(MyRenderContext rc) => ShaderBindRegistry.Bind(rc, ShaderStages.LightingSpot);
+    static void Prefix(MyRenderContext rc) => Dx11ShaderBindRegistry.Bind(rc, ShaderStages.LightingSpot);
 
-    static void Postfix(MyRenderContext rc) => ShaderBindRegistry.Unbind(rc, ShaderStages.LightingSpot);
+    static void Postfix(MyRenderContext rc) => Dx11ShaderBindRegistry.Unbind(rc, ShaderStages.LightingSpot);
 }
 
 [HarmonyPatch]
@@ -74,9 +74,9 @@ static class LightingDirBindPatch
     static MethodBase TargetMethod() =>
         AccessTools.Method(typeof(MyLightsRendering), "RenderDirectionalEnvironmentLight");
 
-    static void Prefix(MyRenderContext rc) => ShaderBindRegistry.Bind(rc, ShaderStages.LightingDir);
+    static void Prefix(MyRenderContext rc) => Dx11ShaderBindRegistry.Bind(rc, ShaderStages.LightingDir);
 
-    static void Postfix(MyRenderContext rc) => ShaderBindRegistry.Unbind(rc, ShaderStages.LightingDir);
+    static void Postfix(MyRenderContext rc) => Dx11ShaderBindRegistry.Unbind(rc, ShaderStages.LightingDir);
 }
 
 [HarmonyPatch]
@@ -87,9 +87,9 @@ static class TonemapBindPatch
     static MethodBase TargetMethod() =>
         AccessTools.Method(typeof(MyToneMapping), "Run");
 
-    static void Prefix() => ShaderBindRegistry.Bind(MyRender11.RC, ShaderStages.PostTonemap);
+    static void Prefix() => Dx11ShaderBindRegistry.Bind(MyRender11.RC, ShaderStages.PostTonemap);
 
-    static void Postfix() => ShaderBindRegistry.Unbind(MyRender11.RC, ShaderStages.PostTonemap);
+    static void Postfix() => Dx11ShaderBindRegistry.Unbind(MyRender11.RC, ShaderStages.PostTonemap);
 }
 
 [HarmonyPatch]
@@ -100,9 +100,9 @@ static class HbaoBindPatch
     static MethodBase TargetMethod() =>
         AccessTools.Method(typeof(MyHBAO), "Run");
 
-    static void Prefix(MyRenderContext rc) => ShaderBindRegistry.Bind(rc, ShaderStages.PostHbao);
+    static void Prefix(MyRenderContext rc) => Dx11ShaderBindRegistry.Bind(rc, ShaderStages.PostHbao);
 
-    static void Postfix(MyRenderContext rc) => ShaderBindRegistry.Unbind(rc, ShaderStages.PostHbao);
+    static void Postfix(MyRenderContext rc) => Dx11ShaderBindRegistry.Unbind(rc, ShaderStages.PostHbao);
 }
 
 [HarmonyPatch]
@@ -113,7 +113,7 @@ static class OitResolveBindPatch
     static MethodBase TargetMethod() =>
         AccessTools.Method(typeof(MyTransparentRendering), "ResolveOIT");
 
-    static void Prefix(MyRenderContext rc) => ShaderBindRegistry.Bind(rc, ShaderStages.Transparent);
+    static void Prefix(MyRenderContext rc) => Dx11ShaderBindRegistry.Bind(rc, ShaderStages.Transparent);
 
-    static void Postfix(MyRenderContext rc) => ShaderBindRegistry.Unbind(rc, ShaderStages.Transparent);
+    static void Postfix(MyRenderContext rc) => Dx11ShaderBindRegistry.Unbind(rc, ShaderStages.Transparent);
 }

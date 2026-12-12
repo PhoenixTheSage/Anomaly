@@ -11,13 +11,10 @@
 Does nothing on its own. API that provides a common layer for shaders and advanced rendering.
     </Description>
 
-    <!-- The shared plugin owns settings and the renderer-independent Rich HUD host.
-         DX11 GPU code remains in Anomaly.Dx11 and binds this live shared assembly. -->
+    <!-- One assembly: Pulsar compiles all of ClientPlugin into Anomaly.dll, as MSBuild does.
+         The DX11 framework inside it runs only after the renderer commits DX11. -->
     <SourceDirectories>
-        <Directory>ClientPlugin/Backend</Directory>
-        <Directory>ClientPlugin/Settings</Directory>
-        <Directory>ClientPlugin/RichHud</Directory>
-        <Directory>ClientPlugin/RichHudFramework</Directory>
+        <Directory>ClientPlugin</Directory>
     </SourceDirectories>
 
     <Asset Name="AssetFolder" Path="Assets/" />

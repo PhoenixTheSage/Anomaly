@@ -23,7 +23,7 @@ namespace ClientPlugin.Shaders;
 /// AnomalyCelestial.hlsli / AnomalyCelestialEntry.hlsli. Both views must compile.
 /// Public setters copy CPU data; GPU work happens only on a supplied render context.
 /// </summary>
-public static class CelestialBackgroundRegistry
+public static class Dx11CelestialBackgroundRegistry
 {
     const int MaxDataFloats = 4 * 1048576;
     static readonly object Gate = new();
@@ -51,7 +51,7 @@ public static class CelestialBackgroundRegistry
                 // Transparency records on a worker before lighting ConsumeWork
                 // may draw this frame's sky. Retain the last successful main draw
                 // for one frame, rather than requiring a future worker dependency.
-                return mainDrawnProvider != null && unchecked(FrameTemporal.FrameIndex - mainDrawnFrame) <= 1 &&
+                return mainDrawnProvider != null && unchecked(Dx11FrameTemporal.FrameIndex - mainDrawnFrame) <= 1 &&
                     Providers.Count == 1 && Providers.TryGetValue(mainDrawnProvider.Id, out var p) &&
                     ReferenceEquals(p, mainDrawnProvider) && p.Enabled && !p.Failed && !p.NativeSunGlare;
         }
@@ -143,7 +143,7 @@ public static class CelestialBackgroundRegistry
             if (float.IsNaN(value) || float.IsInfinity(value)) throw new ArgumentException("Celestial values must be finite.", nameof(values));
     }
 
-    internal static void Install() => OwnedPassRegistry.Register("Anomaly.Celestial", OwnedPassSlot.AfterLighting,
+    internal static void Install() => Dx11OwnedPassRegistry.Register("Anomaly.Celestial", OwnedPassSlot.AfterLighting,
         int.MinValue, TemporalPolicy.InColor, ctx => DrawMain(ctx.Rc), OwnedPassPhase.BeforeFullscreen);
 
     static void DrawMain(MyRenderContext rc)
@@ -170,8 +170,8 @@ public static class CelestialBackgroundRegistry
             foreach (var candidate in Providers.Values) p = candidate;
             if (!p.Enabled) { status = "disabled: " + p.Id; return; }
             if (!ProbeHookAvailable) { if (!probe) mainDrawnProvider = null; status = "vanilla fallback: probe hook unavailable"; return; }
-            if (ShaderPackRegistry.TryResolveOverlay("Lighting/LightDir.hlsl", out _) ||
-                ShaderPackRegistry.TryResolveOverlay("EnvProbe/ForwardPostprocess.hlsl", out _))
+            if (Dx11ShaderPackRegistry.TryResolveOverlay("Lighting/LightDir.hlsl", out _) ||
+                Dx11ShaderPackRegistry.TryResolveOverlay("EnvProbe/ForwardPostprocess.hlsl", out _))
             { if (!probe) mainDrawnProvider = null; status = "vanilla fallback: conflicting lighting/probe overlay"; return; }
             // A single-sample pass must not overwrite mixed foreground/background MSAA pixels.
             if (MyRender11.MultisamplingEnabled) { if (!probe) mainDrawnProvider = null; status = "vanilla fallback: MSAA is not supported"; return; }
@@ -237,7 +237,7 @@ public static class CelestialBackgroundRegistry
                 rc.PixelShader.SetSampler(0, MySamplerStateManager.Linear);
                 rc.SetViewport(0, 0, size.X, size.Y);
                 rc.Draw(3, 0);
-                if (!probe) { mainDrawnProvider = p; mainDrawnFrame = FrameTemporal.FrameIndex; }
+                if (!probe) { mainDrawnProvider = p; mainDrawnFrame = Dx11FrameTemporal.FrameIndex; }
                 status = "active: " + p.Id + " (main + probes)";
             }
             catch (Exception e)

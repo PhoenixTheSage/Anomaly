@@ -136,13 +136,11 @@ public class Config : INotifyPropertyChanged
 
     static string StatusText(string property)
     {
-        foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
+        // VelocityStatus is DX11 code in this assembly; reach it only once DX11 is live.
+        if (Backend.RendererRoute.UseDx11Device)
         {
-            Type status;
-            try { status = assembly.GetType("ClientPlugin.Velocity.VelocityStatus", false); }
-            catch { continue; }
             string text;
-            try { text = status?.GetProperty(property, BindingFlags.Public | BindingFlags.Static)?.GetValue(null) as string; }
+            try { text = Backend.Dx11Call.Get("ClientPlugin.Velocity.VelocityStatus", property) as string; }
             catch (Exception e) { return StatusFallback("DX11 diagnostics unavailable: " + e.GetBaseException().Message); }
             if (!string.IsNullOrEmpty(text))
                 return text;

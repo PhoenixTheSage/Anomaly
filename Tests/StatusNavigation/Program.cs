@@ -78,7 +78,7 @@ internal static class Program
                         "Prism reports the guest/pending runtime without claiming DX11 denoiser readiness");
                 }
             }
-            Check(!AppDomain.CurrentDomain.GetAssemblies().Any(a => a.GetName().Name == name + ".Dx11"), repo + ": status navigation never loads a companion");
+            Check(!AppDomain.CurrentDomain.GetAssemblies().Any(a => a.GetName().Name.StartsWith("SharpDX")), repo + ": status navigation never loads SharpDX");
         }
     }
 
@@ -97,7 +97,7 @@ internal static class Program
                 resolver.AddSearchDirectory(pluginDirectory); resolver.AddSearchDirectory(gameDirectory);
                 using (var module = ModuleDefinition.ReadModule(original, new ReaderParameters { AssemblyResolver = resolver }))
                 {
-                Check(!module.AssemblyReferences.Any(a => a.Name == "VRage.Render11" || a.Name.StartsWith("SharpDX")), "shared RHUD host has no DX11 dependencies");
+                Check(module.Assembly.CustomAttributes.Any(a => a.AttributeType.FullName == "SEVulkan.DualRendererAttribute"), "Anomaly declares its gated DX11 references to SE-Vulkan");
                 Check(module.GetType("ClientPlugin.RichHud.TerminalConfigRegistry") != null && module.GetType("RichHudFramework.Client.RichHudClient") != null,
                     "registry and Rich HUD client live in the shared plugin");
                 if (sources)
@@ -127,21 +127,18 @@ internal static class Program
                 setRoute(true, 1); installer.Invoke(null, null); installer.Invoke(null, null);
                 Check((int)registry.GetProperty("PageCount").GetValue(null) == 4, "Vulkan installs shared Settings, Velocity Debug and Status exactly once");
                 Check(((Action)registry.GetField("saveHostConfig", Static).GetValue(null)).Method.DeclaringType.Assembly == core,
-                    "Vulkan host controls keep persistence in the shared settings copy");
-                Check(!AppDomain.CurrentDomain.GetAssemblies().Any(a => a.GetName().Name == "Anomaly.Dx11"), "Vulkan Rich HUD never loads Anomaly.Dx11");
+                    "Vulkan host controls keep persistence in the plugin's one Config");
+                Check(!(bool)core.GetType("ClientPlugin.Backend.Dx11Call", true).GetProperty("Ready", Static).GetValue(null), "Vulkan Rich HUD never binds the DX11 framework");
+                Check(!AppDomain.CurrentDomain.GetAssemblies().Any(a => a.GetName().Name.StartsWith("SharpDX")), "Vulkan Rich HUD never loads SharpDX");
             }
             else
             {
-                setRoute(true, 0); installer.Invoke(null, null);
-                Check((int)registry.GetProperty("PageCount").GetValue(null) == 2, "DX11 Status exists before the device companion initializes");
-                var loader = core.GetType("ClientPlugin.Backend.SatelliteAssembly", true);
-                var native = (Assembly)loader.GetMethod("Load", Static).Invoke(null, new object[] { Path.Combine(pluginDirectory, "Anomaly.Dx11.dll"), core });
-                Check(native.GetReferencedAssemblies().Any(a => a.FullName == core.FullName), "DX11 companion binds the live shared host identity");
-                Check(native.GetType("ClientPlugin.RichHud.TerminalConfigRegistry", false) == null, "DX11 companion has no second terminal registry");
-                native.GetType("ClientPlugin.RichHud.AnomalyTerminalPages", true).GetMethod("Install", Static).Invoke(null, null);
-                Check((int)registry.GetProperty("PageCount").GetValue(null) == 4, "DX11 settings populate the same shared registry across the assembly boundary");
-                Check(((Action)registry.GetField("saveHostConfig", Static).GetValue(null)).Method.DeclaringType.Assembly == native,
-                    "DX11 host controls keep persistence in the native settings copy");
+                setRoute(true, 0); installer.Invoke(null, null); installer.Invoke(null, null);
+                // The DX11 framework shares Anomaly.dll, so its settings bind the same Config
+                // and the same registry; there is no second copy to cross an assembly boundary.
+                Check((int)registry.GetProperty("PageCount").GetValue(null) == 4, "DX11 installs Settings, Velocity Debug and Status exactly once");
+                Check(((Action)registry.GetField("saveHostConfig", Static).GetValue(null)).Method.DeclaringType.Assembly == core,
+                    "DX11 host controls keep persistence in the plugin's one Config");
                 Check(!sources || !AppDomain.CurrentDomain.GetAssemblies().Any(a => a.GetName().Name == "Anomaly"), "source mode never loads a second disk core");
             }
         }

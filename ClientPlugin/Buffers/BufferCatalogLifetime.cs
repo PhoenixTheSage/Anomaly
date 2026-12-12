@@ -6,7 +6,7 @@ namespace ClientPlugin.Buffers;
 
 /// <summary>
 /// Pack resource lifetime. Resolve
-/// <c>ClientPlugin.Buffers.BufferCatalog</c> <c>RegisterLifetime</c>;
+/// <c>ClientPlugin.Buffers.Dx11BufferCatalog</c> <c>RegisterLifetime</c>;
 /// this type is internal. Anomaly calls the callbacks on DRS / device end
 /// so packs drop the <c>OnDeviceReset</c> Harmony patch.
 /// </summary>

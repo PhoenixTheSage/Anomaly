@@ -12,13 +12,13 @@ internal static class Dx11ProductDemand
     internal static void BeginFrame()
     {
         // A companion without the new core preserves its historical behavior.
-        var mask = BufferCatalog.CoreDemand == null ? OwnedProducts.Legacy : (OwnedProducts)BufferCatalog.CoreDemand();
-        mask |= FullscreenPassRegistry.ProductDemand();
-        mask |= ShaderBindRegistry.ProductDemand();
-        if(OwnedPassRegistry.HasUpscaleConsumer)mask |= OwnedProducts.Velocity | OwnedProducts.ReactiveMask;
-        if(PointShadowPass.NeedsOccupancyDepth || VolumetricMediumRegistry.Requested && VolumetricMediumRegistry.HasEnabledMedia)
+        var mask = Dx11BufferCatalog.CoreDemand == null ? OwnedProducts.Legacy : (OwnedProducts)Dx11BufferCatalog.CoreDemand();
+        mask |= Dx11FullscreenPassRegistry.ProductDemand();
+        mask |= Dx11ShaderBindRegistry.ProductDemand();
+        if(Dx11OwnedPassRegistry.HasUpscaleConsumer)mask |= OwnedProducts.Velocity | OwnedProducts.ReactiveMask;
+        if(PointShadowPass.NeedsOccupancyDepth || Dx11VolumetricMediumRegistry.Requested && Dx11VolumetricMediumRegistry.HasEnabledMedia)
             mask |= OwnedProducts.LinearDepth;
-        if(VolumetricMediumRegistry.Requested && VolumetricMediumRegistry.HasEnabledMedia)
+        if(Dx11VolumetricMediumRegistry.Requested && Dx11VolumetricMediumRegistry.HasEnabledMedia)
             mask |= OwnedProducts.Velocity | OwnedProducts.ReactiveMask;
         string debug=(Config.Current?.DebugBuffer ?? DebugBuffer.Off).ToString();
         mask |= debug.StartsWith("Velocity",StringComparison.Ordinal) || debug=="GBufferVelocityRaw" ? OwnedProducts.Velocity : ConsumerDemandRegistry.Product(debug);
@@ -26,7 +26,7 @@ internal static class Dx11ProductDemand
             (Config.Current?.Target3Checkpoint ?? Target3Checkpoint.Live)!=Target3Checkpoint.Live)mask |= OwnedProducts.Velocity;
         mask=ConsumerDemandRegistry.Expand(mask);
         if(((mask & ~Current) & (OwnedProducts.Velocity | OwnedProducts.HistoryColor | OwnedProducts.HistoryDepth))!=0)
-            FrameTemporal.InvalidateHistory();
+            Dx11FrameTemporal.InvalidateHistory();
         Current=mask;
     }
 }

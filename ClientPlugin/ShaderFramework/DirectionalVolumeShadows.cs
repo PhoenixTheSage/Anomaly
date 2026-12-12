@@ -40,10 +40,10 @@ internal static class DirectionalVolumeShadows
     {
         Timer.Poll(MyRender11.RC.DeviceContext);
         valid = false;
-        if (!Requested || !VolumetricMediumRegistry.HasEnabledMedia) return;
+        if (!Requested || !Dx11VolumetricMediumRegistry.HasEnabledMedia) return;
         if (MyRender11.MultisamplingEnabled) { Status = "Unsupported MSAA"; return; }
-        FrameTemporal.EnsureSnapshot();
-        var sun = (Vector3D)FrameTemporal.SunToward;
+        Dx11FrameTemporal.EnsureSnapshot();
+        var sun = (Vector3D)Dx11FrameTemporal.SunToward;
         if (sun.LengthSquared() < 0.5) { Status = "Sun direction unavailable"; return; }
         var camera = MyRender11.Environment.Matrices.CameraPosition;
         bool culler = false, oldStarted = false, newStarted = false;
@@ -96,7 +96,7 @@ internal static class DirectionalVolumeShadows
             }
             old.DoneFrame(); oldStarted = false;
             mesh.DoneFrame(); newStarted = false;
-            validFrame = FrameTemporal.FrameIndex;
+            validFrame = Dx11FrameTemporal.FrameIndex;
             valid = true;
             Status = "Three current-frame geometry maps (visual acceptance pending)";
         }

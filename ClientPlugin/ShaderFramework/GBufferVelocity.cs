@@ -2330,7 +2330,7 @@ public static class GBufferVelocity
         if (audit)
             rc.DeviceContext.CopyResource(auditTarget.Resource, auditCheckpointTarget.Resource);
         capturedCheckpoint = checkpoint;
-        checkpointCaptureFrame = FrameTemporal.FrameIndex;
+        checkpointCaptureFrame = Dx11FrameTemporal.FrameIndex;
         checkpointCaptureCount++;
         checkpointLastError = null;
     }

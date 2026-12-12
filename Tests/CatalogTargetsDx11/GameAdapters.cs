@@ -49,7 +49,7 @@ namespace VRageRender
         public static Device DeviceInstance;public static RenderContext RC;public static System.Threading.Thread RenderThread;public static Vector2I ResolutionI=new Vector2I(95,73);
         static readonly ConcurrentQueue<Action> updates=new ConcurrentQueue<Action>();
         public static void EnqueueUpdate(Action action)=>updates.Enqueue(action);
-        public static void Drain(){while(updates.TryDequeue(out var action))action();ClientPlugin.Buffers.CatalogImages.Flush();}
+        public static void Drain(){while(updates.TryDequeue(out var action))action();ClientPlugin.Buffers.Dx11CatalogImages.Flush();}
     }
     public sealed class MyGBuffer { public static MyGBuffer Main;public IRtvTexture LBuffer; }
 }

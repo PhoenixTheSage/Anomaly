@@ -155,35 +155,35 @@ public static class VelocityDebugPass
                 gbuffer0Srv = MyGBuffer.Main?.GBuffer0;
                 break;
             case DebugBuffer.LinearDepth:
-                buf = BufferCatalog.Active(BufferCatalog.LinearDepth);
+                buf = Dx11BufferCatalog.Active(Dx11BufferCatalog.LinearDepth);
                 shaderMode = 1f;
                 break;
             case DebugBuffer.HiZ:
-                buf = BufferCatalog.Active(BufferCatalog.HiZ);
+                buf = Dx11BufferCatalog.Active(Dx11BufferCatalog.HiZ);
                 shaderMode = 1f;
                 break;
             case DebugBuffer.HistoryColor:
-                buf = BufferCatalog.Active(BufferCatalog.HistoryColor);
+                buf = Dx11BufferCatalog.Active(Dx11BufferCatalog.HistoryColor);
                 shaderMode = 2f;
                 break;
             case DebugBuffer.ReactiveMask:
-                buf = BufferCatalog.Active(BufferCatalog.ReactiveMask);
+                buf = Dx11BufferCatalog.Active(Dx11BufferCatalog.ReactiveMask);
                 shaderMode = 3f;
                 break;
             case DebugBuffer.FullscreenIsolated:
-                buf = BufferCatalog.Active(BufferCatalog.FullscreenIsolated);
+                buf = Dx11BufferCatalog.Active(Dx11BufferCatalog.FullscreenIsolated);
                 shaderMode = 2f;
                 break;
             case DebugBuffer.UpscaledColor:
-                buf = BufferCatalog.Active(BufferCatalog.UpscaledColor);
+                buf = Dx11BufferCatalog.Active(Dx11BufferCatalog.UpscaledColor);
                 shaderMode = 2f;
                 break;
             case DebugBuffer.LitMips:
-                buf = BufferCatalog.Active(BufferCatalog.LitMips);
+                buf = Dx11BufferCatalog.Active(Dx11BufferCatalog.LitMips);
                 shaderMode = 2f;
                 break;
             default:
-                buf = BufferCatalog.Active(BufferCatalog.Velocity);
+                buf = Dx11BufferCatalog.Active(Dx11BufferCatalog.Velocity);
                 shaderMode = 0f;
                 var vel = VelocityRegistry.Active;
                 historyValid = vel != null && vel.HistoryValid ? 1f : 0f;
@@ -378,7 +378,7 @@ public static class VelocityDebugPass
 
     static string FindHlsl(string fileName)
     {
-        if (ShaderPackRegistry.TryResolveOverlay(fileName, out var overlay) && File.Exists(overlay))
+        if (Dx11ShaderPackRegistry.TryResolveOverlay(fileName, out var overlay) && File.Exists(overlay))
             return overlay;
         foreach (var dir in ShaderDirs())
         {

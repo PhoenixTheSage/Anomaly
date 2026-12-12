@@ -344,7 +344,7 @@ public static class PointShadowPass
         else
         {
             OccupancyPublished.Clear();
-            BufferCatalog.Set(BufferCatalog.Occupancy, null);
+            Dx11BufferCatalog.Set(Dx11BufferCatalog.Occupancy, null);
         }
 
         if (cap > 0)
@@ -356,8 +356,8 @@ public static class PointShadowPass
         {
             AtlasPublished.Clear();
             PlayerDepthPublished.Clear();
-            BufferCatalog.Set(BufferCatalog.PlayerDepth, null);
-            BufferCatalog.Set(BufferCatalog.PointShadowAtlas, null);
+            Dx11BufferCatalog.Set(Dx11BufferCatalog.PlayerDepth, null);
+            Dx11BufferCatalog.Set(Dx11BufferCatalog.PointShadowAtlas, null);
         }
     }
 
@@ -474,12 +474,12 @@ public static class PointShadowPass
         EnsureOccupancy();
         if (occupancy == null || splatCs == null)
             return;
-        var linear = BufferCatalog.Active(BufferCatalog.LinearDepth);
+        var linear = Dx11BufferCatalog.Active(Dx11BufferCatalog.LinearDepth);
         var depth = linear != null && linear.IsAvailable ? linear.Srv as ISrvBindable : null;
         if (depth == null)
         {
             OccupancyPublished.Clear();
-            BufferCatalog.Set(BufferCatalog.Occupancy, null);
+            Dx11BufferCatalog.Set(Dx11BufferCatalog.Occupancy, null);
             return;
         }
 
@@ -511,7 +511,7 @@ public static class PointShadowPass
 
         var native = occupancy.Resource != null ? occupancy.Resource.NativePointer : IntPtr.Zero;
         OccupancyPublished.Publish(occupancy, native, OccupancyDim * 8, OccupancyDim * 8);
-        BufferCatalog.Set(BufferCatalog.Occupancy, OccupancyPublished);
+        Dx11BufferCatalog.Set(Dx11BufferCatalog.Occupancy, OccupancyPublished);
     }
 
     static void FillAtlas(MyRenderContext rc, int face, List<CapturedLight> lights)
@@ -600,7 +600,7 @@ public static class PointShadowPass
 
         var native = atlas.Resource != null ? atlas.Resource.NativePointer : IntPtr.Zero;
         AtlasPublished.Publish(atlas, native, atlasW, atlasH);
-        BufferCatalog.Set(BufferCatalog.PointShadowAtlas, AtlasPublished);
+        Dx11BufferCatalog.Set(Dx11BufferCatalog.PointShadowAtlas, AtlasPublished);
     }
 
     static void FillPlayerDepth(MyRenderContext rc)
@@ -610,7 +610,7 @@ public static class PointShadowPass
         if (env == null || size.X <= 0 || size.Y <= 0)
         {
             PlayerDepthPublished.Clear();
-            BufferCatalog.Set(BufferCatalog.PlayerDepth, null);
+            Dx11BufferCatalog.Set(Dx11BufferCatalog.PlayerDepth, null);
             return;
         }
         if (playerDepth == null || playerDepth.Size.X != size.X || playerDepth.Size.Y != size.Y)
@@ -644,7 +644,7 @@ public static class PointShadowPass
         rc.SetRtvNull();
         rc.ClearState();
         PlayerDepthPublished.Publish(playerDepth, playerDepth.Resource.NativePointer, size.X, size.Y);
-        BufferCatalog.Set(BufferCatalog.PlayerDepth, PlayerDepthPublished);
+        Dx11BufferCatalog.Set(Dx11BufferCatalog.PlayerDepth, PlayerDepthPublished);
     }
 
     static void WriteMeshProjection(MyRenderContext rc, Matrix viewProj)
@@ -998,17 +998,17 @@ public static class PointShadowPass
         return new OccupancyConstants
         {
             InvSize = new Vector2(1f / w, 1f / h),
-            ProjScale = FrameTemporal.ProjScale,
-            Jitter = new Vector2(FrameTemporal.JitterX, FrameTemporal.JitterY),
+            ProjScale = Dx11FrameTemporal.ProjScale,
+            Jitter = new Vector2(Dx11FrameTemporal.JitterX, Dx11FrameTemporal.JitterY),
             Dim = OccupancyDim,
-            HistoryValid = FrameTemporal.HistoryValid ? 1u : 0u,
+            HistoryValid = Dx11FrameTemporal.HistoryValid ? 1u : 0u,
             Origin = origin,
             VoxelSize = OccupancyVoxel,
             BoxCount = boxCount,
-            CameraToWorldR0 = FrameTemporal.CameraToWorldRow(0),
-            CameraToWorldR1 = FrameTemporal.CameraToWorldRow(1),
-            CameraToWorldR2 = FrameTemporal.CameraToWorldRow(2),
-            PrevViewProj = FrameTemporal.PrevViewProj
+            CameraToWorldR0 = Dx11FrameTemporal.CameraToWorldRow(0),
+            CameraToWorldR1 = Dx11FrameTemporal.CameraToWorldRow(1),
+            CameraToWorldR2 = Dx11FrameTemporal.CameraToWorldRow(2),
+            PrevViewProj = Dx11FrameTemporal.PrevViewProj
         };
     }
 
@@ -1190,15 +1190,15 @@ public static class PointShadowPass
         OccupancyPublished.Clear();
         AtlasPublished.Clear();
         PlayerDepthPublished.Clear();
-        BufferCatalog.Set(BufferCatalog.PlayerDepth, null);
-        BufferCatalog.Set(BufferCatalog.Occupancy, null);
-        BufferCatalog.Set(BufferCatalog.PointShadowAtlas, null);
+        Dx11BufferCatalog.Set(Dx11BufferCatalog.PlayerDepth, null);
+        Dx11BufferCatalog.Set(Dx11BufferCatalog.Occupancy, null);
+        Dx11BufferCatalog.Set(Dx11BufferCatalog.PointShadowAtlas, null);
     }
 
     static void DisposeTargets()
     {
         PlayerDepthPublished.Clear();
-        BufferCatalog.Set(BufferCatalog.PlayerDepth, null);
+        Dx11BufferCatalog.Set(Dx11BufferCatalog.PlayerDepth, null);
         if (playerDepth != null) MyManagers.RwTextures.DisposeTex(ref playerDepth);
         if (occupancy != null)
             MyManagers.RwTextures.DisposeTex(ref occupancy);
@@ -1274,7 +1274,7 @@ public static class PointShadowPass
 
     static string FindHlsl(string fileName)
     {
-        if (ShaderPackRegistry.TryResolveOverlay(fileName, out var overlay) && File.Exists(overlay))
+        if (Dx11ShaderPackRegistry.TryResolveOverlay(fileName, out var overlay) && File.Exists(overlay))
             return overlay;
         if (!string.IsNullOrEmpty(ShaderCompileIntercept.IncludeDirectory))
         {

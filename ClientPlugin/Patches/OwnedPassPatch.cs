@@ -23,13 +23,13 @@ static class OwnedPassDrawGameScenePatch
     static void Prefix()
     {
         RenderTrace.Begin("DrawGameScene");
-        OwnedPassRegistry.BeginFrame();
+        Dx11OwnedPassRegistry.BeginFrame();
         SharedVolumetricRenderer.BeginFrame();
     }
 
     [HarmonyPostfix]
     [HarmonyPriority(Priority.Low)]
-    static void Postfix() => OwnedPassRegistry.RunFallbackAfterUpscale();
+    static void Postfix() => Dx11OwnedPassRegistry.RunFallbackAfterUpscale();
 
     static Exception Finalizer(Exception __exception)
     {
@@ -73,7 +73,7 @@ static class OwnedPassAfterLightingPatch
         // Current GBuffer depth must be produced before any HDR pack reads it.
         // Scheduler.Done postfix is later than both HDR stages (one frame late).
         OwnedBuffersPass.Execute();
-        OwnedPassRegistry.Run(OwnedPassSlot.AfterLighting, MyRender11.RC);
+        Dx11OwnedPassRegistry.Run(OwnedPassSlot.AfterLighting, MyRender11.RC);
     }
 }
 
@@ -87,7 +87,7 @@ static class OwnedPassAfterTransparentPatch
 
     [HarmonyPostfix]
     static void Postfix() =>
-        OwnedPassRegistry.Run(OwnedPassSlot.AfterTransparent, MyRender11.RC);
+        Dx11OwnedPassRegistry.Run(OwnedPassSlot.AfterTransparent, MyRender11.RC);
 }
 
 [HarmonyPatch]
@@ -100,13 +100,13 @@ static class OwnedPassAtmospherePatch
 
     [HarmonyPrefix]
     static void Prefix(MyRenderContext rc) =>
-        ShaderBindRegistry.Bind(rc, ShaderStages.Atmosphere);
+        Dx11ShaderBindRegistry.Bind(rc, ShaderStages.Atmosphere);
 
     [HarmonyPostfix]
     static void Postfix(MyRenderContext rc)
     {
-        ShaderBindRegistry.Unbind(rc, ShaderStages.Atmosphere);
-        OwnedPassRegistry.Run(OwnedPassSlot.AfterAtmosphere, rc);
+        Dx11ShaderBindRegistry.Unbind(rc, ShaderStages.Atmosphere);
+        Dx11OwnedPassRegistry.Run(OwnedPassSlot.AfterAtmosphere, rc);
     }
 }
 
@@ -124,11 +124,11 @@ static class OwnedPassAtmosphereOnePatch
 
     [HarmonyPrefix]
     static void Prefix(MyRenderContext rc) =>
-        ShaderBindRegistry.Bind(rc, ShaderStages.Atmosphere);
+        Dx11ShaderBindRegistry.Bind(rc, ShaderStages.Atmosphere);
 
     [HarmonyPostfix]
     static void Postfix(MyRenderContext rc) =>
-        ShaderBindRegistry.Unbind(rc, ShaderStages.Atmosphere);
+        Dx11ShaderBindRegistry.Unbind(rc, ShaderStages.Atmosphere);
 }
 
 /// <summary>
@@ -151,7 +151,7 @@ static class TonemapInputCapturePatch
     [HarmonyPriority(BeforeFirst)]
     static void Prefix(ISrvBindable avgLum, ISrvBindable bloom, bool enableTonemapping,
         string dirtTexture, bool needsAlphaLuminance) =>
-        TonemapInputs.Capture(avgLum, bloom, enableTonemapping, dirtTexture, needsAlphaLuminance);
+        Dx11TonemapInputs.Capture(avgLum, bloom, enableTonemapping, dirtTexture, needsAlphaLuminance);
 }
 
 [HarmonyPatch]
@@ -169,13 +169,13 @@ static class OwnedPassTonemapPatch
     [HarmonyPrefix]
     [HarmonyPriority(Priority.First + 25)]
     static void BeforeTonemapPrefix() =>
-        OwnedPassRegistry.Run(OwnedPassSlot.BeforeTonemap, MyRender11.RC);
+        Dx11OwnedPassRegistry.Run(OwnedPassSlot.BeforeTonemap, MyRender11.RC);
 
     [HarmonyPrefix]
     [HarmonyPriority(Priority.Last)]
     static bool Prefix(ref IBorrowedCustomTexture __result)
     {
-        if (!OwnedPassRegistry.HasDisplayTenant || OwnedPassRegistry.HasUpscaleConsumer)
+        if (!Dx11OwnedPassRegistry.HasDisplayTenant || Dx11OwnedPassRegistry.HasUpscaleConsumer)
             return true;
 
         try
@@ -207,12 +207,12 @@ static class OwnedPassTonemapPatch
     static void Postfix(ref IBorrowedCustomTexture __result)
     {
         if (__result == null &&
-            (OwnedPassRegistry.HasDisplayTenant || OwnedPassRegistry.WasUpscaleNotified))
-            __result = OwnedPassRegistry.EnsureDrawSceneDest(null);
+            (Dx11OwnedPassRegistry.HasDisplayTenant || Dx11OwnedPassRegistry.WasUpscaleNotified))
+            __result = Dx11OwnedPassRegistry.EnsureDrawSceneDest(null);
 
-        OwnedPassRegistry.Run(OwnedPassSlot.AfterTonemap, MyRender11.RC, dest: __result);
-        if (OwnedPassRegistry.HasDisplayTenant && !OwnedPassRegistry.HasUpscaleConsumer)
-            OwnedPassRegistry.CompleteDisplayWithoutUpscale(__result);
+        Dx11OwnedPassRegistry.Run(OwnedPassSlot.AfterTonemap, MyRender11.RC, dest: __result);
+        if (Dx11OwnedPassRegistry.HasDisplayTenant && !Dx11OwnedPassRegistry.HasUpscaleConsumer)
+            Dx11OwnedPassRegistry.CompleteDisplayWithoutUpscale(__result);
     }
 
     // Harmony still runs postfixes when an earlier prefix skipped Keen.
@@ -224,9 +224,9 @@ static class OwnedPassTonemapPatch
     {
         if (__result != null)
             return;
-        if (!OwnedPassRegistry.HasDisplayTenant && !OwnedPassRegistry.WasUpscaleNotified)
+        if (!Dx11OwnedPassRegistry.HasDisplayTenant && !Dx11OwnedPassRegistry.WasUpscaleNotified)
             return;
-        __result = OwnedPassRegistry.EnsureDrawSceneDest(null);
+        __result = Dx11OwnedPassRegistry.EnsureDrawSceneDest(null);
     }
 }
 
@@ -250,7 +250,7 @@ static class DisplayDestBorrowCustomPatch
     {
         if (__result == null || !DisplayDest.IsPostTonemapName(debugName))
             return;
-        if (!OwnedPassRegistry.HasDisplayTenant)
+        if (!Dx11OwnedPassRegistry.HasDisplayTenant)
             return;
         __result = DisplayDest.EnsureHdr(debugName, __result);
     }

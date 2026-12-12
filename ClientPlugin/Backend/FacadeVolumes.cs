@@ -21,7 +21,7 @@ public static class VolumetricMediumRegistry
     public const int HighColumnPixels=VolumeRegistryState.HighColumnPixels;
     public const int HighDepthSlices=VolumeRegistryState.HighDepthSlices;
     public const float MaximumDistance=VolumeRegistryState.MaximumDistance;
-    const string Dx="ClientPlugin.Shaders.VolumetricMediumRegistry";
+    const string Dx="ClientPlugin.Shaders.Dx11VolumetricMediumRegistry";
     static readonly object Gate=new();
     static bool forwarded;
     static bool DxReady=>RendererRoute.UseDx11Device && Dx11Call.Ready && forwarded;

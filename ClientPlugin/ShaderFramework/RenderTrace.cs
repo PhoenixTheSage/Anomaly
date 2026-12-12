@@ -40,8 +40,12 @@ public static class RenderTrace
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static void Note(string name) => Push(name, 2);
 
+    // Packs bind this type by name, so it is reachable on Vulkan too. The ring
+    // itself is managed-only; device and SharpDX checks run only on DX11.
     public static bool DeviceAlreadyLost()
     {
+        if (!Backend.RendererRoute.UseDx11Device)
+            return false;
         try
         {
             var device = MyRender11.DeviceInstance;
@@ -61,7 +65,7 @@ public static class RenderTrace
         {
             if (IsLostHresult(e.HResult))
                 return true;
-            if (e is SharpDXException sx && IsLostHresult(sx.ResultCode.Code))
+            if (Backend.RendererRoute.UseDx11Device && IsLostSharpDx(e))
                 return true;
             if (MessageLooksLost(e.Message))
                 return true;
@@ -80,6 +84,9 @@ public static class RenderTrace
 
         return false;
     }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    static bool IsLostSharpDx(Exception e) => e is SharpDXException sx && IsLostHresult(sx.ResultCode.Code);
 
     /// <summary>
     /// Fail-path only. Does not freeze the ring for ordinary compile/bind errors.
@@ -143,12 +150,13 @@ public static class RenderTrace
     {
         var sb = new StringBuilder(1024);
         sb.Append("Anomaly RenderTrace dump at ").Append(where ?? "?");
-        sb.Append(" | ").Append(FormatDeviceReason());
+        bool dx11 = Backend.RendererRoute.UseDx11Device;
+        sb.Append(" | ").Append(dx11 ? FormatDeviceReason() : "renderer " + Backend.RendererRoute.ActiveName);
         if (e != null)
         {
             sb.Append(" | ").Append(e.GetType().Name).Append(": ").Append(e.Message);
-            if (e is SharpDXException sx)
-                sb.Append(" hresult=0x").Append(sx.ResultCode.Code.ToString("X8"));
+            if (dx11)
+                AppendSharpDxCode(sb, e);
         }
 
         sb.Append(" | trail (oldest→newest, >begin <end *note): ");
@@ -181,6 +189,14 @@ public static class RenderTrace
         return sb.ToString();
     }
 
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    static void AppendSharpDxCode(StringBuilder sb, Exception e)
+    {
+        if (e is SharpDXException sx)
+            sb.Append(" hresult=0x").Append(sx.ResultCode.Code.ToString("X8"));
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
     static string FormatDeviceReason()
     {
         try

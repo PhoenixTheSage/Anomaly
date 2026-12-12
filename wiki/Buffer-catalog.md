@@ -129,12 +129,12 @@ reserved/competing names before allocation, and failed allocation preserves the
 previous upload/target and its requested size. Target descriptions and clears
 accepted before renderer/device availability replay after selection. Acceptance
 is registration; IsAvailable describes resource availability, not completed GPU
-execution. Match Anomaly.dll and Anomaly.Dx11.dll; older satellites are refused
-with an update message before a new format request can be misinterpreted.
+execution. A DX11 binding that lacks the shared catalog contract is refused
+before a new format request can be misinterpreted.
 
 DX11 target allocation/clear and retirement run on the renderer thread using
 Keen's RwTextures manager and DisposeTex, with a coalesced renderer update queue
-and frame-begin flush. Unpublish, replacement and direct legacy-satellite calls
+and frame-begin flush. Unpublish, replacement and direct DX11-catalog calls
 cancel core replay and return owned targets. Borrowed resources keep caller
 ownership. Retained DX11 target wrappers refresh their resource pointer after
 recreation and become unavailable on unregister; native target snapshots also

@@ -16,7 +16,7 @@ namespace ClientPlugin.Shaders;
 public static class OpaqueLightingOwnership
 {
     public const int Direct = 1, DiffuseIndirect = 2, SpecularIndirect = 4;
-    const string Dx = "ClientPlugin.Shaders.OpaqueLightingOwnership";
+    const string Dx = "ClientPlugin.Shaders.Dx11OpaqueLightingOwnership";
     static readonly object Gate = new();
     static readonly Dictionary<string, int> Claims = new(StringComparer.OrdinalIgnoreCase);
     static readonly Dictionary<string, int> Contributions = new(StringComparer.OrdinalIgnoreCase);
@@ -103,7 +103,7 @@ public static class OpaqueLightingOwnership
 public static class RayScene
 {
     public const int ApiVersion = 1;
-    const string Dx = "ClientPlugin.Shaders.RayScene";
+    const string Dx = "ClientPlugin.Shaders.Dx11RayScene";
     static readonly object Gate = new();
     static readonly Dictionary<string, Action<object[]>> Consumers = new(StringComparer.OrdinalIgnoreCase);
     static readonly Dictionary<string, bool> FrameEnabled = new(StringComparer.OrdinalIgnoreCase);

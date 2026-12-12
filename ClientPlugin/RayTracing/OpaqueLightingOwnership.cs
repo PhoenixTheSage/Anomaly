@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace ClientPlugin.Shaders;
 
-public static class OpaqueLightingOwnership
+public static class Dx11OpaqueLightingOwnership
 {
     public const int Direct = 1, DiffuseIndirect = 2, SpecularIndirect = 4;
     static readonly object Gate = new();

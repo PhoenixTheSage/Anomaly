@@ -475,7 +475,7 @@ public static class ShaderCompileIntercept
 
     public static void TryRemapSource(ref string filepath)
     {
-        ShaderPackRegistry.TryRemapCompilePath(ref filepath);
+        Dx11ShaderPackRegistry.TryRemapCompilePath(ref filepath);
     }
 
     public static void Activate()
@@ -542,7 +542,7 @@ public static class ShaderCompileIntercept
 
     static string CurrentRefreshInputKey()
     {
-        return (ShaderPackRegistry.Fingerprint ?? "0") + "|" +
+        return (Dx11ShaderPackRegistry.Fingerprint ?? "0") + "|" +
                (KeenShaderGuard.GBufferPatchesReady ? "1" : "0") + "|" +
                (KeenShaderGuard.StatusLine ?? "");
     }
@@ -690,25 +690,25 @@ public static class ShaderCompileIntercept
 
         if (bytecode != null && bytecode.Length != 0)
         {
-            if (ShaderPackRegistry.StageProbePending && !ShaderPackRegistry.StageProbeInProgress)
-                ShaderPackRegistry.ValidateStages();
+            if (Dx11ShaderPackRegistry.StageProbePending && !Dx11ShaderPackRegistry.StageProbeInProgress)
+                Dx11ShaderPackRegistry.ValidateStages();
             return;
         }
 
-        if (ShaderPackRegistry.StageProbeInProgress)
+        if (Dx11ShaderPackRegistry.StageProbeInProgress)
             return;
 
         Interlocked.Increment(ref failureCount);
         var desc = sourceDescriptor ?? filepath ?? "(unknown)";
         var defines = MacrosToString(macros);
-        var owner = ShaderPackRegistry.DescribeCompileOwners(filepath);
-        var live = ShaderPackRegistry.DescribeLivePackIds();
+        var owner = Dx11ShaderPackRegistry.DescribeCompileOwners(filepath);
+        var live = Dx11ShaderPackRegistry.DescribeLivePackIds();
         var msg = "Anomaly: shader compile failed " + desc + " profile=" + profile + " defines=[" + defines + "]"
-            + " pack=" + owner + " live=" + live + " packs=" + ShaderPackRegistry.Fingerprint;
+            + " pack=" + owner + " live=" + live + " packs=" + Dx11ShaderPackRegistry.Fingerprint;
         MyLog.Default.WriteLine(msg);
         DebugLog.Write(msg);
 
-        ShaderPackRegistry.OnCompileFailed(filepath, macros);
+        Dx11ShaderPackRegistry.OnCompileFailed(filepath, macros);
     }
 
     public static void NoteDeepCompileHook(bool available)
@@ -1682,7 +1682,7 @@ public static class ShaderCompileIntercept
             return;
         if (!IsGBufferPermutation(macros) && !IsGeometryWithoutPass(filepath, macros))
             return;
-        AppendMissing(ref macros, ShaderPackRegistry.LiveDefineMacros);
+        AppendMissing(ref macros, Dx11ShaderPackRegistry.LiveDefineMacros);
         AppendMissing(ref macros, GBufferAttachments.LiveDefineMacros);
     }
 
@@ -1690,7 +1690,7 @@ public static class ShaderCompileIntercept
     {
         if (macros == null || !IsGBufferPermutation(macros))
             return;
-        AppendMissing(macros, ShaderPackRegistry.LiveDefineMacros);
+        AppendMissing(macros, Dx11ShaderPackRegistry.LiveDefineMacros);
         AppendMissing(macros, GBufferAttachments.LiveDefineMacros);
     }
 
@@ -1700,7 +1700,7 @@ public static class ShaderCompileIntercept
             return;
         if (!ContainsNamed(macros, VelocityMacroName))
             macros = AppendMacro(macros, VelocityMacroName, VelocityMacroValue);
-        AppendMissing(ref macros, ShaderPackRegistry.LiveDefineMacros);
+        AppendMissing(ref macros, Dx11ShaderPackRegistry.LiveDefineMacros);
         AppendMissing(ref macros, GBufferAttachments.LiveDefineMacros);
     }
 
@@ -1820,9 +1820,9 @@ public static class ShaderCompileIntercept
             }
         }
 
-        if (!string.IsNullOrEmpty(relativeKey) && ShaderPackRegistry.TryOpenGenerated(relativeKey, out stream))
+        if (!string.IsNullOrEmpty(relativeKey) && Dx11ShaderPackRegistry.TryOpenGenerated(relativeKey, out stream))
             return true;
-        if (!string.IsNullOrEmpty(relativeKey) && ShaderPackRegistry.TryResolveOverlay(relativeKey, out var packFile) &&
+        if (!string.IsNullOrEmpty(relativeKey) && Dx11ShaderPackRegistry.TryResolveOverlay(relativeKey, out var packFile) &&
             File.Exists(packFile))
         {
             stream = new FileStream(packFile, FileMode.Open, FileAccess.Read, FileShare.Read);

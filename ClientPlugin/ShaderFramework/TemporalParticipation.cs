@@ -83,7 +83,7 @@ public static class TemporalParticipation
             clearedThisFrame = recoveryCleared; stampedThisFrame = recoveryStamped;
             var native = reactiveTarget?.Resource?.NativePointer ?? IntPtr.Zero;
             ReactivePublished.Publish(reactiveTarget, native, width, height);
-            BufferCatalog.Set(BufferCatalog.ReactiveMask, ReactivePublished);
+            Dx11BufferCatalog.Set(Dx11BufferCatalog.ReactiveMask, ReactivePublished);
         }
     }
 
@@ -118,7 +118,7 @@ public static class TemporalParticipation
     {
         get
         {
-            var buf = BufferCatalog.Active(BufferCatalog.LinearDepth);
+            var buf = Dx11BufferCatalog.Active(Dx11BufferCatalog.LinearDepth);
             return buf != null && buf.IsAvailable ? buf.Srv : null;
         }
     }
@@ -132,7 +132,7 @@ public static class TemporalParticipation
             // A prior frame's mask is never a current publication. Retain the
             // allocation; EnsureReactive publishes it only after initialization.
             ReactivePublished.Clear();
-            BufferCatalog.Set(BufferCatalog.ReactiveMask, null);
+            Dx11BufferCatalog.Set(Dx11BufferCatalog.ReactiveMask, null);
         }
     }
 
@@ -214,8 +214,8 @@ public static class TemporalParticipation
         {
             DisposeTargets();
             ReactivePublished.Clear();
-            BufferCatalog.Set(BufferCatalog.ReactiveMask, null);
-            FrameTemporal.InvalidateHistory();
+            Dx11BufferCatalog.Set(Dx11BufferCatalog.ReactiveMask, null);
+            Dx11FrameTemporal.InvalidateHistory();
         }
     }
 
@@ -226,7 +226,7 @@ public static class TemporalParticipation
             DisposeTargets();
             DisposeShaders();
             ReactivePublished.Clear();
-            BufferCatalog.Set(BufferCatalog.ReactiveMask, null);
+            Dx11BufferCatalog.Set(Dx11BufferCatalog.ReactiveMask, null);
             shadersReady = false;
         }
     }
@@ -275,7 +275,7 @@ public static class TemporalParticipation
             ? reactiveTarget.Resource.NativePointer
             : IntPtr.Zero;
         ReactivePublished.Publish(reactiveTarget, native, width, height);
-        BufferCatalog.Set(BufferCatalog.ReactiveMask, ReactivePublished);
+        Dx11BufferCatalog.Set(Dx11BufferCatalog.ReactiveMask, ReactivePublished);
     }
 
     static void EnsureStampScratchUnlocked(int w, int h)
@@ -353,7 +353,7 @@ public static class TemporalParticipation
             ? reactiveTarget.Resource.NativePointer
             : IntPtr.Zero;
         ReactivePublished.Publish(reactiveTarget, native, width, height);
-        BufferCatalog.Set(BufferCatalog.ReactiveMask, ReactivePublished);
+        Dx11BufferCatalog.Set(Dx11BufferCatalog.ReactiveMask, ReactivePublished);
     }
 
     static void ContributeUnlocked(MyRenderContext rc, ISrvBindable overlay, ISrvBindable mask)
@@ -365,7 +365,7 @@ public static class TemporalParticipation
         if (size.X <= 0 || size.Y <= 0)
             return;
 
-        var current = BufferCatalog.Active(BufferCatalog.Velocity);
+        var current = Dx11BufferCatalog.Active(Dx11BufferCatalog.Velocity);
         var currentSrv = current != null && current.IsAvailable ? current.Srv as ISrvBindable : null;
         if (currentSrv == null)
             return;
@@ -409,7 +409,7 @@ public static class TemporalParticipation
         if (size.X <= 0 || size.Y <= 0)
             return;
 
-        var current = BufferCatalog.Active(BufferCatalog.Velocity);
+        var current = Dx11BufferCatalog.Active(Dx11BufferCatalog.Velocity);
         var currentSrv = current != null && current.IsAvailable ? current.Srv as ISrvBindable : null;
         if (currentSrv == null)
             return;
@@ -418,20 +418,20 @@ public static class TemporalParticipation
         if (dest == null)
             return;
 
-        FrameTemporal.EnsureSnapshot();
-        var prev = FrameTemporal.PrevViewProj;
-        if (FrameTemporal.HistoryValid)
-            prev = Matrix.CreateTranslation(FrameTemporal.CameraDelta) * prev;
+        Dx11FrameTemporal.EnsureSnapshot();
+        var prev = Dx11FrameTemporal.PrevViewProj;
+        if (Dx11FrameTemporal.HistoryValid)
+            prev = Matrix.CreateTranslation(Dx11FrameTemporal.CameraDelta) * prev;
         var cb = new IsolatedVelocityConstants
         {
-            UnjitteredViewProj = FrameTemporal.UnjitteredViewProj,
+            UnjitteredViewProj = Dx11FrameTemporal.UnjitteredViewProj,
             PrevViewProj = prev,
-            CamToWorldR0 = FrameTemporal.CameraToWorldRow(0),
-            CamToWorldR1 = FrameTemporal.CameraToWorldRow(1),
-            CamToWorldR2 = FrameTemporal.CameraToWorldRow(2),
+            CamToWorldR0 = Dx11FrameTemporal.CameraToWorldRow(0),
+            CamToWorldR1 = Dx11FrameTemporal.CameraToWorldRow(1),
+            CamToWorldR2 = Dx11FrameTemporal.CameraToWorldRow(2),
             RenderSize = new Vector2(size.X, size.Y),
-            ProjScale = FrameTemporal.ProjScale,
-            HistoryValid = FrameTemporal.HistoryValid ? 1u : 0u,
+            ProjScale = Dx11FrameTemporal.ProjScale,
+            HistoryValid = Dx11FrameTemporal.HistoryValid ? 1u : 0u,
             DistanceScale = distanceScale
         };
         var mapping = MyMapping.MapDiscard(rc, isolatedVelocityCb);
@@ -490,7 +490,7 @@ public static class TemporalParticipation
         if (dest == null)
             return;
         var native = dest.Resource != null ? dest.Resource.NativePointer : IntPtr.Zero;
-        CameraVelocityBuffer.Instance.Publish(dest, native, w, h, FrameTemporal.HistoryValid);
+        CameraVelocityBuffer.Instance.Publish(dest, native, w, h, Dx11FrameTemporal.HistoryValid);
         VelocityRegistry.SetActive(CameraVelocityBuffer.Instance);
     }
 
@@ -635,7 +635,7 @@ public static class TemporalParticipation
 
     static string FindHlsl(string fileName)
     {
-        if (ShaderPackRegistry.TryResolveOverlay(fileName, out var overlay) && File.Exists(overlay))
+        if (Dx11ShaderPackRegistry.TryResolveOverlay(fileName, out var overlay) && File.Exists(overlay))
             return overlay;
         if (!string.IsNullOrEmpty(ShaderCompileIntercept.IncludeDirectory))
         {

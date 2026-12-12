@@ -15,7 +15,7 @@ namespace ClientPlugin.Shaders;
 
 /// <summary>
 /// Well-known type for pack plugins. Resolve by name:
-/// <c>ClientPlugin.Shaders.ShaderPackRegistry</c> — do not take a
+/// <c>ClientPlugin.Shaders.Dx11ShaderPackRegistry</c> — do not take a
 /// compile-time reference to Anomaly. Call <see cref="Register"/> from
 /// the pack's <c>LoadAssets</c>. Instantiate order is not dependency-sorted.
 /// Slice L: sentinel compile per live named stage; roll back the pack that
@@ -30,7 +30,7 @@ namespace ClientPlugin.Shaders;
 /// <see cref="FullscreenPassRegistry"/> (<c>Fullscreen/&lt;Slot&gt;</c> +
 /// <c>passes[]</c>), buffer catalog.
 /// </summary>
-public static class ShaderPackRegistry
+public static class Dx11ShaderPackRegistry
 {
     public const string ManifestName = "anomaly.json";
     public const string OverlayFolder = "Overlay";
@@ -897,7 +897,7 @@ public static class ShaderPackRegistry
                 specs.Add(pack.FullscreenPrograms[p]);
         }
 
-        FullscreenPassRegistry.ReplaceAll(specs);
+        Dx11FullscreenPassRegistry.ReplaceAll(specs);
     }
 
     static void ScanFullscreenFolder(PendingPack pack)
@@ -929,7 +929,7 @@ public static class ShaderPackRegistry
                 continue;
             }
 
-            if (!OwnedPassRegistry.TryParseSlot(parts[0], out var slot))
+            if (!Dx11OwnedPassRegistry.TryParseSlot(parts[0], out var slot))
             {
                 Warn("pack " + pack.ManifestId + " skipped fullscreen unknown slot '" + parts[0] +
                      "'");
@@ -989,7 +989,7 @@ public static class ShaderPackRegistry
                 continue;
             }
 
-            if (!OwnedPassRegistry.TryParseSlot(spec.Slot, out var slot))
+            if (!Dx11OwnedPassRegistry.TryParseSlot(spec.Slot, out var slot))
             {
                 Warn("pack " + pack.ManifestId + " skipped pass unknown slot '" + spec.Slot + "'");
                 continue;

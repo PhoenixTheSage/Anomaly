@@ -13,10 +13,9 @@ static class AnomalyTerminalPages
 
     public static void Install()
     {
-        var route = typeof(AnomalyTerminalPages).Assembly.GetType("ClientPlugin.Backend.RendererRoute");
-        // The shared plugin always owns diagnostics, including pending/failed DX11 startup.
-        // Settings still bind the native Config on DX11 and the shared Config on Vulkan.
-        if (route != null && !statusInstalled)
+        // Diagnostics install at once, including pending/failed DX11 startup.
+        // Settings wait for the renderer decision; both renderers bind the one Config.
+        if (!statusInstalled)
         {
             var status = TerminalConfigRegistry.RequestReservedPage(TerminalConfigRegistry.StatusTitle);
             if (status != null)
@@ -27,8 +26,7 @@ static class AnomalyTerminalPages
                 statusInstalled = true;
             }
         }
-        if (route != null && (!(bool)route.GetProperty("Decided").GetValue(null) ||
-                              (bool)route.GetProperty("UseDx11Device").GetValue(null)))
+        if (!Backend.RendererRoute.Decided)
             return;
         if (installed)
             return;

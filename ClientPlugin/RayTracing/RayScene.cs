@@ -28,7 +28,7 @@ using VRage.Render.Particles;
 namespace ClientPlugin.Shaders;
 
 // ABI v1 is documented in Docs/RayTracing.md. Arrays cross Pulsar assembly boundaries.
-public static class RayScene
+public static class Dx11RayScene
 {
     public const int ApiVersion = 1;
     const long CaptureLimit = 512L * 1024 * 1024;
@@ -53,7 +53,7 @@ public static class RayScene
     {
         if (apiVersion != ApiVersion || string.IsNullOrWhiteSpace(id) || frame == null) return false;
         lock (Gate) { Consumers[id] = frame; FrameEnabled[id] = true; Volatile.Write(ref requested, Consumers.Count); }
-        OwnedPassRegistry.Register("ray.scene." + id, OwnedPassSlot.AfterLighting, -100,
+        Dx11OwnedPassRegistry.Register("ray.scene." + id, OwnedPassSlot.AfterLighting, -100,
             TemporalPolicy.InColor, ctx => Invoke(id, ctx), OwnedPassPhase.BeforeFullscreen);
         return true;
     }
@@ -61,8 +61,8 @@ public static class RayScene
     public static void Unregister(string id)
     {
         lock (Gate) { Consumers.Remove(id); FrameEnabled.Remove(id); FarSunRequested.Remove(id); Completed.Remove(id); Volatile.Write(ref requested, Consumers.Count); }
-        OwnedPassRegistry.Unregister("ray.scene." + id);
-        OpaqueLightingOwnership.Release(id);
+        Dx11OwnedPassRegistry.Unregister("ray.scene." + id);
+        Dx11OpaqueLightingOwnership.Release(id);
     }
 
     public static void RegisterCompleted(string id, Action<object> completed) { lock (Gate) Completed[id] = completed; }
@@ -344,18 +344,18 @@ public static class RayScene
                 }
             }
             var gb = MyGBuffer.Main;
-            var velocity = BufferCatalog.Active(BufferCatalog.Velocity);
-            var frame = new object[] { ApiVersion, epoch, FrameTemporal.FrameIndex, new[] { center.X, center.Y, center.Z },
+            var velocity = Dx11BufferCatalog.Active(Dx11BufferCatalog.Velocity);
+            var frame = new object[] { ApiVersion, epoch, Dx11FrameTemporal.FrameIndex, new[] { center.X, center.Y, center.Z },
                 meshes.ToArray(), instances.ToArray(), lights.ToArray(),
                 new object[] { MyRender11.DeviceInstance, rc.DeviceContext, gb.LBuffer.Rtv, gb.ResolvedDepthStencil.SrvDepth.Srv,
                     gb.GBuffer0.Srv, gb.GBuffer1.Srv, gb.GBuffer2.Srv, velocity?.Srv is ISrvBindable v ? v.Srv : null, MyCommon.FrameConstants.Buffer,
                     SunShadows, MyManagers.EnvironmentProbe.CloseCubemapFinal?.Srv, MyManagers.EnvironmentProbe.FarCubemapFinal?.Srv,
                     MyCommon.GetAmbientBrdfLut()?.Srv },
                 new[] { context.Width, context.Height },
-                new[] { FrameTemporal.SunToward.X, FrameTemporal.SunToward.Y, FrameTemporal.SunToward.Z, FrameTemporal.SunDiffuse,
-                    FrameTemporal.SunColor.X, FrameTemporal.SunColor.Y, FrameTemporal.SunColor.Z, FrameTemporal.HistoryValid ? 1f : 0f,
-                    FrameTemporal.SkyAmbient.X, FrameTemporal.SkyAmbient.Y, FrameTemporal.SkyAmbient.Z, MyCommon.FrameConstantsData.Postprocess.BloomEmissiveness },
-                MatrixArray(FrameTemporal.UnjitteredViewProj), MatrixArray(FrameTemporal.PrevViewProj), CaptureEmitters(center), cookies.ToArray(), physicalOrigins.ToArray(), FarSunShadows.Product(FrameTemporal.FrameIndex, center) };
+                new[] { Dx11FrameTemporal.SunToward.X, Dx11FrameTemporal.SunToward.Y, Dx11FrameTemporal.SunToward.Z, Dx11FrameTemporal.SunDiffuse,
+                    Dx11FrameTemporal.SunColor.X, Dx11FrameTemporal.SunColor.Y, Dx11FrameTemporal.SunColor.Z, Dx11FrameTemporal.HistoryValid ? 1f : 0f,
+                    Dx11FrameTemporal.SkyAmbient.X, Dx11FrameTemporal.SkyAmbient.Y, Dx11FrameTemporal.SkyAmbient.Z, MyCommon.FrameConstantsData.Postprocess.BloomEmissiveness },
+                MatrixArray(Dx11FrameTemporal.UnjitteredViewProj), MatrixArray(Dx11FrameTemporal.PrevViewProj), CaptureEmitters(center), cookies.ToArray(), physicalOrigins.ToArray(), FarSunShadows.Product(Dx11FrameTemporal.FrameIndex, center) };
             rc.ClearState();
             callback(frame);
             Status = meshes.Count + " meshes, " + instances.Count + " instances, " + lights.Count / 16 + " native lights";

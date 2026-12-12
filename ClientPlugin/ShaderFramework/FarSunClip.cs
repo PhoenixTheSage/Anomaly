@@ -38,7 +38,7 @@ internal static class FarSunClip
         if (string.IsNullOrEmpty(ShaderCompileIntercept.IncludeDirectory)) { Status="Shader include directory unavailable"; return false; }
         foreach(var key in Variants.Keys.Where(shader=>shader.IsDisposed).ToArray())
         { var stale=Variants[key]; stale.Shader?.Dispose(); Observe(stale.Code); Variants.Remove(key); }
-        opaqueCode ??= Task.Run(() => RayScene.CompileShader(Path.Combine(ShaderCompileIntercept.IncludeDirectory, "FarSunDepth.hlsl"), (int)MyShaderProfile.ps_5_0));
+        opaqueCode ??= Task.Run(() => Dx11RayScene.CompileShader(Path.Combine(ShaderCompileIntercept.IncludeDirectory, "FarSunDepth.hlsl"), (int)MyShaderProfile.ps_5_0));
         // Snapshot registry under the same lock as Keen's shader publication.
         lock (MyPixelShaders.m_keyToId)
         {

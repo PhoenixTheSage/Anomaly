@@ -1,3 +1,20 @@
+### Slice AI follow-up — one assembly per plugin; DX11 behind reflection (2026-12-12)
+
+Pulsar compiles one assembly per hub entry from `SourceDirectories` and ignores `.csproj` files, so the MSBuild-only `*.Dx11.dll` satellites never reached hub installs: DX11 users would have lost every Anomaly GPU feature and the packs' DX11 paths. Anomaly, SE-DLSS, SE-FRS, SE-FG, HdrRender, Prism.SSGI, and SE-RT are now each one assembly, built the same way by MSBuild and Pulsar. `Anomaly.xml` lists `ClientPlugin`.
+
+What Anomaly owns now:
+
+- **Boundary.** Renderer-neutral code reaches DX11 code only through `Dx11Call` (packs: their `Dx11Bridge`/host, gated on `AllowDx11Device`). DX11 implementations of public facades are renamed `Dx11ShaderPackRegistry`, `Dx11BufferCatalog`, `Dx11PublishedBuffer`, and so on; the facade names packs call are unchanged. The DX11 entry is `ClientPlugin.Dx11Plugin`.
+- **Opt-in.** SE-Vulkan accepts `VRage.Render11`/SharpDX references only from an assembly that declares `[assembly: SEVulkan.DualRenderer]`, matched by full name in metadata. This replaces the `RouteTypeName`/`AllowDx11Device`/`AllowGuestWork` handshake check. Every pack that references those assemblies declares its own copy (`DualRenderer.cs`).
+- **Name lookups.** A DX11 type that packs bind by name is now reachable on Vulkan. `RenderTrace` gates its device and SharpDX checks on `RendererRoute.UseDx11Device`; `Config` reads `VelocityStatus` only through `Dx11Call` on DX11; Final Frontier reads `DirectionalVolumeShadows` only on DX11.
+- **Harmony.** SE-DLSS and SE-FRS patch every `[HarmonyPatch]` class except the main plugin's Graphics AA patches; Anomaly, SE-FG and HdrRender keep `PatchAll`, because their only patch classes are DX11 ones.
+
+Remaining gaps:
+
+1. The compiler no longer enforces the boundary. Tests do: the host and status-navigation fixtures and the pack DX11-initialization fixtures assert that pending and Vulkan routes resolve no DX11 entry and load neither SharpDX nor `VRage.Render11`. Proposed Anomaly work: a Cecil check over the built assembly that fails when a method in `ClientPlugin.Backend`, `ClientPlugin.Settings` or `ClientPlugin.RichHud` references a `VRage.Render11`, SharpDX or `Dx11*` member directly.
+2. Upstream Pulsar support for a second source set per hub entry (compiled against the first) would bring back a compile-time boundary. File it with Pulsar; it is not needed for correctness.
+3. Packs copy `AnomalyRenderer.cs` and `DualRenderer.cs`. A template in `client-plugin-template` would keep the next pack from missing the opt-in.
+
 ### Slice AI follow-up — shared owned-product demand (2026-11-05)
 
 Implemented host contract; live performance qualification is separate. Resolve

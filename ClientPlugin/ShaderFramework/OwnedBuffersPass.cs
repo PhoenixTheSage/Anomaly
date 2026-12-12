@@ -262,7 +262,7 @@ public static class OwnedBuffersPass
         // Public producer requests also own their depth dependency when no
         // manifest pack happens to be registered (for example a dynamic medium).
         if (PointShadowPass.NeedsOccupancyDepth ||
-            (ClientPlugin.Shaders.VolumetricMediumRegistry.Requested && ClientPlugin.Shaders.VolumetricMediumRegistry.HasEnabledMedia))
+            (ClientPlugin.Shaders.Dx11VolumetricMediumRegistry.Requested && ClientPlugin.Shaders.Dx11VolumetricMediumRegistry.HasEnabledMedia))
             return true;
         if (Dx11ProductDemand.Wants(ClientPlugin.Contracts.OwnedProducts.LinearDepth))
             return true;
@@ -291,7 +291,7 @@ public static class OwnedBuffersPass
             return true;
         if ((Config.Current?.DebugBuffer ?? DebugBuffer.Off) == DebugBuffer.LitMips)
             return true;
-        return FullscreenPassRegistry.WantsCatalog(BufferCatalog.LitMips);
+        return Dx11FullscreenPassRegistry.WantsCatalog(Dx11BufferCatalog.LitMips);
     }
 
     static void ExecuteDepthUnlocked()
@@ -351,24 +351,24 @@ public static class OwnedBuffersPass
             rc.PixelShader.SetSampler(0, null);
             rc.PixelShader.SetSrv(0, dest);
             rc.Draw(3, 0);
-            Publish(HiZPublished, BufferCatalog.HiZ, hiZTarget, hiZWidth, hiZHeight);
+            Publish(HiZPublished, Dx11BufferCatalog.HiZ, hiZTarget, hiZWidth, hiZHeight);
         }
         else
         {
             HiZPublished.Clear();
-            BufferCatalog.Set(BufferCatalog.HiZ, null);
+            Dx11BufferCatalog.Set(Dx11BufferCatalog.HiZ, null);
         }
 
         rc.ClearState();
 
-        Publish(LinearPublished, BufferCatalog.LinearDepth, dest, linearWidth, linearHeight);
+        Publish(LinearPublished, Dx11BufferCatalog.LinearDepth, dest, linearWidth, linearHeight);
         var hist = linearTargets[linearWriteIndex ^ 1];
         if (linearHistoryReady && hist != null)
-            Publish(HistoryDepthPublished, BufferCatalog.HistoryDepth, hist, linearWidth, linearHeight);
+            Publish(HistoryDepthPublished, Dx11BufferCatalog.HistoryDepth, hist, linearWidth, linearHeight);
         else
         {
             HistoryDepthPublished.Clear();
-            BufferCatalog.Set(BufferCatalog.HistoryDepth, null);
+            Dx11BufferCatalog.Set(Dx11BufferCatalog.HistoryDepth, null);
         }
 
         linearHistoryReady = true;
@@ -409,7 +409,7 @@ public static class OwnedBuffersPass
         rc.Draw(3, 0);
         rc.ClearState();
 
-        Publish(HistoryPublished, BufferCatalog.HistoryColor, historyTarget, historyWidth, historyHeight);
+        Publish(HistoryPublished, Dx11BufferCatalog.HistoryColor, historyTarget, historyWidth, historyHeight);
         LastError = null;
         loggedError = false;
     }
@@ -450,7 +450,7 @@ public static class OwnedBuffersPass
         rc.GenerateMips(litMipsTarget);
         rc.ClearState();
 
-        Publish(LitMipsPublished, BufferCatalog.LitMips, litMipsTarget, litMipsWidth, litMipsHeight);
+        Publish(LitMipsPublished, Dx11BufferCatalog.LitMips, litMipsTarget, litMipsWidth, litMipsHeight);
         LastError = null;
         loggedError = false;
     }
@@ -645,7 +645,7 @@ public static class OwnedBuffersPass
     {
         var native = target?.Resource != null ? target.Resource.NativePointer : IntPtr.Zero;
         tex.Publish(target, native, w, h);
-        BufferCatalog.Set(name, tex);
+        Dx11BufferCatalog.Set(name, tex);
     }
 
     static void ClearDepthCatalog()
@@ -654,21 +654,21 @@ public static class OwnedBuffersPass
         LinearPublished.Clear();
         HistoryDepthPublished.Clear();
         HiZPublished.Clear();
-        BufferCatalog.Set(BufferCatalog.LinearDepth, null);
-        BufferCatalog.Set(BufferCatalog.HistoryDepth, null);
-        BufferCatalog.Set(BufferCatalog.HiZ, null);
+        Dx11BufferCatalog.Set(Dx11BufferCatalog.LinearDepth, null);
+        Dx11BufferCatalog.Set(Dx11BufferCatalog.HistoryDepth, null);
+        Dx11BufferCatalog.Set(Dx11BufferCatalog.HiZ, null);
     }
 
     static void ClearHistoryCatalog()
     {
         HistoryPublished.Clear();
-        BufferCatalog.Set(BufferCatalog.HistoryColor, null);
+        Dx11BufferCatalog.Set(Dx11BufferCatalog.HistoryColor, null);
     }
 
     static void ClearLitMipsCatalog()
     {
         LitMipsPublished.Clear();
-        BufferCatalog.Set(BufferCatalog.LitMips, null);
+        Dx11BufferCatalog.Set(Dx11BufferCatalog.LitMips, null);
     }
 
     static string FormatTex(CatalogTexture tex)
@@ -682,7 +682,7 @@ public static class OwnedBuffersPass
 
     static string FindHlsl(string fileName)
     {
-        if (ShaderPackRegistry.TryResolveOverlay(fileName, out var overlay) && File.Exists(overlay))
+        if (Dx11ShaderPackRegistry.TryResolveOverlay(fileName, out var overlay) && File.Exists(overlay))
             return overlay;
         foreach (var dir in ShaderDirs())
         {

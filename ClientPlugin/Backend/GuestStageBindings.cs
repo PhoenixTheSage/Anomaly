@@ -109,6 +109,6 @@ internal static class GuestStageBindings
     {
         foreach(var request in Model.Snapshot())
             if (request.Explicit)
-                Dx11Call.Try("ClientPlugin.Shaders.ShaderBindRegistry","RequestSrv",new object[]{request.Stage,request.CatalogName,request.Slot},out _);
+                Dx11Call.Try("ClientPlugin.Shaders.Dx11ShaderBindRegistry","RequestSrv",new object[]{request.Stage,request.CatalogName,request.Slot},out _);
     }
 }

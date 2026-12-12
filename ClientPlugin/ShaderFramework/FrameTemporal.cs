@@ -6,12 +6,12 @@ namespace ClientPlugin.Shaders;
 
 /// <summary>
 /// Well-known type. Resolve by name:
-/// <c>ClientPlugin.Shaders.FrameTemporal</c>. SE-DLSS owns Halton jitter
+/// <c>ClientPlugin.Shaders.Dx11FrameTemporal</c>. SE-DLSS owns Halton jitter
 /// (<c>Projection.M31</c> / <c>M32</c>). Anomaly reads it and republishes
 /// an unjittered view-projection for owned passes and extras CBs. Do not
 /// patch the projection from a pack.
 /// </summary>
-public static class FrameTemporal
+public static class Dx11FrameTemporal
 {
     static readonly object Gate = new();
     static uint frameIndex;

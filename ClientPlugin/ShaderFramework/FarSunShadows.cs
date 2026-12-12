@@ -23,12 +23,12 @@ internal static class FarSunShadows
 {
     // The shared renderer must explicitly enable this after all shaders and
     // composition/temporal products are ready. Registration alone does not run it.
-    internal static bool Requested => RayScene.HasEnabledFrames;
+    internal static bool Requested => Dx11RayScene.HasEnabledFrames;
     internal const int Resolution = 2048;
     static readonly VolumetricGpuTimer Timer = new();
     internal static double GpuMilliseconds => Requested ? Timer.LastMilliseconds : 0;
     internal static object[] Product(uint frame, Vector3D camera) => new object[] { 1, frame, IsValid(frame) ? Maps[0].Srv : null,
-        RayScene.MatrixArray((Matrix)(MatrixD.CreateTranslation(camera) * WorldToShadow[0])), GpuMilliseconds, Timer.Measurements, Status };
+        Dx11RayScene.MatrixArray((Matrix)(MatrixD.CreateTranslation(camera) * WorldToShadow[0])), GpuMilliseconds, Timer.Measurements, Status };
     internal static readonly double[] ReceiverRadii = {256};
     internal static readonly MatrixD[] WorldToShadow = new MatrixD[1];
     internal static readonly IDepthTexture[] Maps = new IDepthTexture[1];
@@ -44,8 +44,8 @@ internal static class FarSunShadows
         valid = false;
         if (!Requested) { for(int i=0;i<Maps.Length;i++)MyManagers.RwTextures.DisposeTex(ref Maps[i]); Status="Not requested"; return; }
         if (MyRender11.MultisamplingEnabled) { Status = "Unsupported MSAA"; return; }
-        FrameTemporal.EnsureSnapshot();
-        var sun = (Vector3D)FrameTemporal.SunToward;
+        Dx11FrameTemporal.EnsureSnapshot();
+        var sun = (Vector3D)Dx11FrameTemporal.SunToward;
         if (sun.LengthSquared() < 0.5) { Status = "Sun direction unavailable"; return; }
         sun.Normalize();
         var camera = MyRender11.Environment.Matrices.CameraPosition;
@@ -112,7 +112,7 @@ internal static class FarSunShadows
             }
             old.DoneFrame(); oldStarted = false;
             mesh.DoneFrame(); newStarted = false;
-            validFrame = FrameTemporal.FrameIndex;
+            validFrame = Dx11FrameTemporal.FrameIndex;
             valid = FarSunClip.Complete;
             Status = valid ? "Far-only geometry coverage" : "Depth clip variants pending or unavailable";
         }

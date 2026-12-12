@@ -33,5 +33,5 @@ static class CelestialSunGlarePatch
     static bool Prepare() => TargetMethod() != null;
     static bool Prefix(MyLightComponent light) =>
         light?.Owner == null || light.Owner.ID != Volatile.Read(ref CelestialSunIdentityPatch.SunId) ||
-        !CelestialBackgroundRegistry.SuppressNativeSunGlare;
+        !Dx11CelestialBackgroundRegistry.SuppressNativeSunGlare;
 }

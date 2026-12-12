@@ -42,7 +42,7 @@ public static class CatalogImages
         }
     }
 
-    const string Dx = "ClientPlugin.Buffers.CatalogImages";
+    const string Dx = "ClientPlugin.Buffers.Dx11CatalogImages";
 }
 
 public sealed class GuestRendererImage
@@ -117,7 +117,7 @@ public static class BufferCatalog
         {
             if(!Dx11Call.Ready||ReferenceEquals(dxBinding,Dx11Call.BindingIdentity))return;
             if(!Dx11Call.Call(Dx,"BindCoreCatalog",Local,(Func<string,string,bool>)CanOwn,(Action<string,string,bool>)OnDxRetired))
-                throw new NotSupportedException("Update Anomaly.Dx11.dll: shared catalog ownership and named target formats require the matching satellite.");
+                throw new NotSupportedException("The DX11 catalog does not support shared catalog ownership and named target formats.");
             dxBinding=Dx11Call.BindingIdentity;
             Dx11Call.Call(Dx, "BindConsumerDemand", (Func<uint>)ClientPlugin.Backend.OwnedProductDemand.ExternalMask,
                 (Action<string,string,string[]>)ClientPlugin.Backend.OwnedProductDemand.Consumers.Set,
@@ -324,7 +324,7 @@ public static class BufferCatalog
         }
         if(errors.Count!=0)throw new AggregateException("Guest device-end callbacks failed",errors);
     }
-    const string Dx = "ClientPlugin.Buffers.BufferCatalog";
+    const string Dx = "ClientPlugin.Buffers.Dx11BufferCatalog";
 }
 
 public sealed class PublishedBuffer
@@ -534,15 +534,10 @@ public sealed class PublishedBuffer
     {
         if (Inner != null || !RendererRoute.UseDx11Device || !Dx11Call.Ready)
             return;
-        foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
-        {
-            if (!string.Equals(assembly.GetName().Name, "Anomaly.Dx11", StringComparison.Ordinal))
-                continue;
-            var type = assembly.GetType("ClientPlugin.Buffers.PublishedBuffer");
-            if (type != null)
-                Inner = Activator.CreateInstance(type);
-            return;
-        }
+        // The bound DX11 framework: Anomaly.dll itself in the plugin, a linked fixture in tests.
+        var type = (Dx11Call.BindingIdentity as System.Reflection.Assembly)?.GetType("ClientPlugin.Buffers.Dx11PublishedBuffer");
+        if (type != null)
+            Inner = Activator.CreateInstance(type);
     }
 
     object Read(string property)

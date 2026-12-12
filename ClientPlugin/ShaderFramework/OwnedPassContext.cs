@@ -58,10 +58,10 @@ public sealed class OwnedPassContext
     {
         get
         {
-            var buf = BufferCatalog.Active(BufferCatalog.UpscaledColor);
+            var buf = Dx11BufferCatalog.Active(Dx11BufferCatalog.UpscaledColor);
             if (buf != null && buf.IsAvailable)
                 return buf.Srv;
-            return OwnedPassRegistry.NotifiedColor;
+            return Dx11OwnedPassRegistry.NotifiedColor;
         }
     }
 

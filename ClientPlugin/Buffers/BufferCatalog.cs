@@ -9,7 +9,7 @@ namespace ClientPlugin.Buffers;
 
 /// <summary>
 /// Well-known type for consumers. Resolve by name:
-/// <c>ClientPlugin.Buffers.BufferCatalog</c> — do not take a compile-time
+/// <c>ClientPlugin.Buffers.Dx11BufferCatalog</c> — do not take a compile-time
 /// reference to Anomaly. <see cref="Active"/> looks up a named buffer
 /// (<c>velocity</c>, <c>linearDepth</c>, <c>hiZ</c>, <c>historyColor</c>,
 /// <c>reactiveMask</c>, <c>fullscreenIsolated</c>, <c>hdrColor</c>,
@@ -22,7 +22,7 @@ namespace ClientPlugin.Buffers;
 /// <c>LBuffer</c>. Packs publish extras with <see cref="Publish"/>;
 /// reserved names fail closed.
 /// </summary>
-public static class BufferCatalog
+public static class Dx11BufferCatalog
 {
     internal static Func<uint> CoreDemand;
     static Action<string,string,string[]> setCoreDemand;
@@ -34,7 +34,7 @@ public static class BufferCatalog
         foreach(var frame in new System.Diagnostics.StackTrace(1,false).GetFrames() ?? Array.Empty<System.Diagnostics.StackFrame>())
         {
             var a=frame.GetMethod()?.DeclaringType?.Assembly;
-            if(a==null || a==typeof(BufferCatalog).Assembly || a==typeof(object).Assembly || a.GetName().Name.StartsWith("System.",StringComparison.Ordinal))continue;
+            if(a==null || a==typeof(Dx11BufferCatalog).Assembly || a==typeof(object).Assembly || a.GetName().Name.StartsWith("System.",StringComparison.Ordinal))continue;
             return a.GetName().Name;
         }
         throw new InvalidOperationException("Unable to identify consumer plugin.");
@@ -155,12 +155,12 @@ public static class BufferCatalog
         lock (Gate)
         {
             if (!CanOwn(packId,name)) return false;
-            CatalogImages.Release(packId,name,buffer);
+            Dx11CatalogImages.Release(packId,name,buffer);
             Owners[name] = packId;
             bool replaced=ByName.TryGetValue(name,out var previous)&&!ReferenceEquals(previous,buffer);
-            if(replaced)(previous as PublishedBuffer)?.ReleaseUpload();
+            if(replaced)(previous as Dx11PublishedBuffer)?.ReleaseUpload();
             ByName[name] = buffer;
-            if(replaced)coreRetired?.Invoke(packId,name,CatalogImages.IsTarget(name,buffer));
+            if(replaced)coreRetired?.Invoke(packId,name,Dx11CatalogImages.IsTarget(name,buffer));
             return true;
         }
     }
@@ -177,9 +177,9 @@ public static class BufferCatalog
                 return;
             Owners.Remove(name);
             if (ByName.TryGetValue(name, out var previous))
-                (previous as PublishedBuffer)?.ReleaseUpload();
+                (previous as Dx11PublishedBuffer)?.ReleaseUpload();
             ByName.Remove(name);
-            CatalogImages.Release(packId,name);
+            Dx11CatalogImages.Release(packId,name);
             coreRetired?.Invoke(packId,name,false);
         }
     }
@@ -202,9 +202,9 @@ public static class BufferCatalog
             {
                 Owners.Remove(drop[i]);
                 if (ByName.TryGetValue(drop[i], out var previous))
-                    (previous as PublishedBuffer)?.ReleaseUpload();
+                    (previous as Dx11PublishedBuffer)?.ReleaseUpload();
                 ByName.Remove(drop[i]);
-                CatalogImages.Release(packId,drop[i]);
+                Dx11CatalogImages.Release(packId,drop[i]);
                 coreRetired?.Invoke(packId,drop[i],false);
             }
         }
@@ -309,9 +309,9 @@ public static class BufferCatalog
 
 /// <summary>
 /// Pack-owned catalog texture. Pass to <see cref="BufferCatalog.Publish"/>.
-/// Resolve by name: <c>ClientPlugin.Buffers.PublishedBuffer</c>.
+/// Resolve by name: <c>ClientPlugin.Buffers.Dx11PublishedBuffer</c>.
 /// </summary>
-public sealed class PublishedBuffer : ISharedBuffer
+public sealed class Dx11PublishedBuffer : ISharedBuffer
 {
     IDisposable ownedUpload;
 
@@ -343,11 +343,11 @@ public sealed class PublishedBuffer : ISharedBuffer
     /// </summary>
     public object Uav { get; private set; }
 
-    public PublishedBuffer()
+    public Dx11PublishedBuffer()
     {
     }
 
-    public PublishedBuffer(object srv, IntPtr nativeResource, int width, int height)
+    public Dx11PublishedBuffer(object srv, IntPtr nativeResource, int width, int height)
     {
         Publish(srv, nativeResource, width, height);
     }
@@ -432,16 +432,16 @@ public sealed class PublishedBuffer : ISharedBuffer
     }
 
     public void PublishRgba8(byte[] rgba, int width, int height) =>
-        CatalogImages.PublishRgba8(this, rgba, width, height);
+        Dx11CatalogImages.PublishRgba8(this, rgba, width, height);
 
     public void PublishVolumeRgba8(byte[] rgba, int width, int height, int depth) =>
-        CatalogImages.PublishVolumeRgba8(this, rgba, width, height, depth);
+        Dx11CatalogImages.PublishVolumeRgba8(this, rgba, width, height, depth);
 
     public void PublishVolumeMips(byte[][] mips, int dim) =>
-        CatalogImages.PublishVolumeMips(this, mips, dim);
+        Dx11CatalogImages.PublishVolumeMips(this, mips, dim);
 
     public void PublishStructuredFloats(float[] values, int stride) =>
-        CatalogImages.PublishStructuredFloats(this, values, stride);
+        Dx11CatalogImages.PublishStructuredFloats(this, values, stride);
 }
 
 sealed class CatalogTexture : ISharedBuffer

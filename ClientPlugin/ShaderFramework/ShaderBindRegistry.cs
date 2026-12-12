@@ -17,12 +17,12 @@ namespace ClientPlugin.Shaders;
 
 /// <summary>
 /// Well-known type for pack plugins. Resolve by name:
-/// <c>ClientPlugin.Shaders.ShaderBindRegistry</c> — do not take a
+/// <c>ClientPlugin.Shaders.Dx11ShaderBindRegistry</c> — do not take a
 /// compile-time reference. <see cref="RequestSrv"/> asks Anomaly to bind a
 /// catalog texture at a reserved lighting/post slot. Anomaly owns the
 /// Harmony prefixes and the unbind (Rich HUD).
 /// </summary>
-public static class ShaderBindRegistry
+public static class Dx11ShaderBindRegistry
 {
     public const int LightingVelocitySlot = 5;
     public const int LightingAttachBase = 6;
@@ -36,7 +36,7 @@ public static class ShaderBindRegistry
     public const int LastExtraSrv = 9;
 
     const int ConstantBufferBytes = 320;
-    const string VelocityName = BufferCatalog.Velocity;
+    const string VelocityName = Dx11BufferCatalog.Velocity;
 
     static readonly object Gate = new();
     static readonly HashSet<string> LoggedWarnings = new();
@@ -208,7 +208,7 @@ public static class ShaderBindRegistry
                 continue;
             if (taken[req.Slot])
                 continue;
-            var buf = BufferCatalog.Active(req.CatalogName);
+            var buf = Dx11BufferCatalog.Active(req.CatalogName);
             var srv = buf != null && buf.IsAvailable ? buf.Srv as ISrvBindable : null;
             SetSrv(rc, req.Slot, srv);
             BindScratch.Add(req.Slot);
@@ -249,8 +249,8 @@ public static class ShaderBindRegistry
         if (extrasCb == null)
             return;
         var size = MyRender11.ResolutionI;
-        FrameTemporal.EnsureSnapshot();
-        var vel = BufferCatalog.Active(VelocityName);
+        Dx11FrameTemporal.EnsureSnapshot();
+        var vel = Dx11BufferCatalog.Active(VelocityName);
         var hist = VelocityRegistry.Active;
         var w = size.X > 0 ? size.X : 1;
         var h = size.Y > 0 ? size.Y : 1;
@@ -261,29 +261,29 @@ public static class ShaderBindRegistry
             HasVelocity = vel != null && vel.IsAvailable ? 1u : 0u,
             HistoryValid = hist != null && hist.HistoryValid ? 1u : 0u,
             AttachCount = (uint)Math.Max(attachCount, 0),
-            FrameIndex = FrameTemporal.FrameIndex,
-            JitterOffset = new Vector2(FrameTemporal.JitterX, FrameTemporal.JitterY),
-            SafetyScale = FrameTemporal.SafetyScale,
+            FrameIndex = Dx11FrameTemporal.FrameIndex,
+            JitterOffset = new Vector2(Dx11FrameTemporal.JitterX, Dx11FrameTemporal.JitterY),
+            SafetyScale = Dx11FrameTemporal.SafetyScale,
             SafetyPad = 0f,
-            UnjitteredViewProj = FrameTemporal.UnjitteredViewProj,
-            PrevViewProj = FrameTemporal.PrevViewProj,
-            CameraToWorldR0 = FrameTemporal.CameraToWorldRow(0),
-            CameraToWorldR1 = FrameTemporal.CameraToWorldRow(1),
-            CameraToWorldR2 = FrameTemporal.CameraToWorldRow(2),
-            ProjScale = FrameTemporal.ProjScale,
+            UnjitteredViewProj = Dx11FrameTemporal.UnjitteredViewProj,
+            PrevViewProj = Dx11FrameTemporal.PrevViewProj,
+            CameraToWorldR0 = Dx11FrameTemporal.CameraToWorldRow(0),
+            CameraToWorldR1 = Dx11FrameTemporal.CameraToWorldRow(1),
+            CameraToWorldR2 = Dx11FrameTemporal.CameraToWorldRow(2),
+            ProjScale = Dx11FrameTemporal.ProjScale,
             CameraToWorldPad = Vector2.Zero,
             SceneSize = new Vector2(w, h),
             InvSceneSize = new Vector2(1f / w, 1f / h),
-            SunColor = FrameTemporal.SunColor,
-            SunDiffuse = FrameTemporal.SunDiffuse,
-            SunToward = FrameTemporal.SunToward,
-            SkyLuma = FrameTemporal.SkyLuma,
-            SkyAmbient = FrameTemporal.SkyAmbient,
+            SunColor = Dx11FrameTemporal.SunColor,
+            SunDiffuse = Dx11FrameTemporal.SunDiffuse,
+            SunToward = Dx11FrameTemporal.SunToward,
+            SkyLuma = Dx11FrameTemporal.SkyLuma,
+            SkyAmbient = Dx11FrameTemporal.SkyAmbient,
             SkyAmbientPad = 0f,
-            PlanetAirTop = FrameTemporal.PlanetAirTop,
-            VisualAtmoCeil = FrameTemporal.VisualAtmoCeil,
-            VolumeSkipFloor = FrameTemporal.VolumeSkipFloor,
-            VolumeSkipMul = FrameTemporal.VolumeSkipMul
+            PlanetAirTop = Dx11FrameTemporal.PlanetAirTop,
+            VisualAtmoCeil = Dx11FrameTemporal.VisualAtmoCeil,
+            VolumeSkipFloor = Dx11FrameTemporal.VolumeSkipFloor,
+            VolumeSkipMul = Dx11FrameTemporal.VolumeSkipMul
         };
         var mapping = MyMapping.MapDiscard(rc, extrasCb);
         mapping.WriteAndPosition(ref cb);

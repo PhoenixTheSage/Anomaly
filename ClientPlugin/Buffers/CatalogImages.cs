@@ -16,7 +16,7 @@ namespace ClientPlugin.Buffers;
 /// DX11 image allocation for the catalog. Packs call the same method names
 /// on the core assembly; the core forwards here when the renderer is DX11.
 /// </summary>
-public static class CatalogImages
+public static class Dx11CatalogImages
 {
     sealed class ColorTarget
     {
@@ -32,13 +32,13 @@ public static class CatalogImages
     {
         readonly ColorTarget target;
         internal TargetBuffer(ColorTarget target){this.target=target;}
-        public bool IsAvailable { get { lock(BufferCatalog.SyncRoot)return target.Active&&target.Texture?.Resource!=null&&target.Texture.Srv!=null; } }
-        public object Srv { get { lock(BufferCatalog.SyncRoot)return target.Active?target.Texture:null; } }
-        public IntPtr NativeResource { get { lock(BufferCatalog.SyncRoot)return target.Active&&target.Texture?.Resource!=null?target.Texture.Resource.NativePointer:IntPtr.Zero; } }
-        public int Width { get { lock(BufferCatalog.SyncRoot)return target.AppliedWidth; } }
-        public int Height { get { lock(BufferCatalog.SyncRoot)return target.AppliedHeight; } }
+        public bool IsAvailable { get { lock(Dx11BufferCatalog.SyncRoot)return target.Active&&target.Texture?.Resource!=null&&target.Texture.Srv!=null; } }
+        public object Srv { get { lock(Dx11BufferCatalog.SyncRoot)return target.Active?target.Texture:null; } }
+        public IntPtr NativeResource { get { lock(Dx11BufferCatalog.SyncRoot)return target.Active&&target.Texture?.Resource!=null?target.Texture.Resource.NativePointer:IntPtr.Zero; } }
+        public int Width { get { lock(Dx11BufferCatalog.SyncRoot)return target.AppliedWidth; } }
+        public int Height { get { lock(Dx11BufferCatalog.SyncRoot)return target.AppliedHeight; } }
         public int Depth => 1;
-        public int Format { get { lock(BufferCatalog.SyncRoot)return target.AppliedFormat; } }
+        public int Format { get { lock(Dx11BufferCatalog.SyncRoot)return target.AppliedFormat; } }
     }
     static readonly Dictionary<string,ColorTarget> Targets = new(StringComparer.OrdinalIgnoreCase);
     static readonly List<IRtvTexture> Retired = new();
@@ -48,7 +48,7 @@ public static class CatalogImages
     static void QueueFlush()
     {
         if(queued)return;
-        queued=true;MyRender11.EnqueueUpdate(()=>{lock(BufferCatalog.SyncRoot)queued=false;Flush();});
+        queued=true;MyRender11.EnqueueUpdate(()=>{lock(Dx11BufferCatalog.SyncRoot)queued=false;Flush();});
     }
     static void ApplyTarget(string name,ColorTarget target)
     {
@@ -70,7 +70,7 @@ public static class CatalogImages
     internal static void Flush()
     {
         if(!Ready)return;
-        lock(BufferCatalog.SyncRoot)
+        lock(Dx11BufferCatalog.SyncRoot)
         {
             foreach(var retired in Retired){var texture=retired;MyManagers.RwTextures.DisposeTex(ref texture);}
             Retired.Clear();
@@ -80,7 +80,7 @@ public static class CatalogImages
     internal static bool IsTarget(string name,ISharedBuffer buffer) => Targets.TryGetValue(name,out var target)&&ReferenceEquals(target.Published,buffer);
     internal static void Release(string owner,string name,ISharedBuffer except=null)
     {
-        lock(BufferCatalog.SyncRoot)
+        lock(Dx11BufferCatalog.SyncRoot)
         {
             if(!Targets.TryGetValue(name,out var target)||!string.Equals(owner,target.Owner,StringComparison.OrdinalIgnoreCase)||ReferenceEquals(except,target.Published))return;
             Targets.Remove(name);target.Active=false;
@@ -89,7 +89,7 @@ public static class CatalogImages
         }
     }
 
-    public static void PublishRgba8(PublishedBuffer target, byte[] rgba, int width, int height)
+    public static void PublishRgba8(Dx11PublishedBuffer target, byte[] rgba, int width, int height)
     {
         if (target == null || !ClientPlugin.Contracts.CatalogContract.RgbaBytes(rgba,width,height,1))
             return;
@@ -97,7 +97,7 @@ public static class CatalogImages
         PublishUpload(target, texture, width, height, 1, 0);
     }
 
-    public static void PublishVolumeRgba8(PublishedBuffer target, byte[] rgba, int width, int height, int depth)
+    public static void PublishVolumeRgba8(Dx11PublishedBuffer target, byte[] rgba, int width, int height, int depth)
     {
         if (target == null || !ClientPlugin.Contracts.CatalogContract.RgbaBytes(rgba,width,height,depth))
             return;
@@ -105,7 +105,7 @@ public static class CatalogImages
         PublishUpload(target, texture, width, height, depth, 0);
     }
 
-    public static void PublishVolumeMips(PublishedBuffer target, byte[][] mips, int dim)
+    public static void PublishVolumeMips(Dx11PublishedBuffer target, byte[][] mips, int dim)
     {
         if (target == null || !ClientPlugin.Contracts.CatalogContract.VolumeMips(mips,dim))
             return;
@@ -113,7 +113,7 @@ public static class CatalogImages
         PublishUpload(target, texture, dim, dim, dim, 0);
     }
 
-    public static void PublishStructuredFloats(PublishedBuffer target, float[] values, int stride)
+    public static void PublishStructuredFloats(Dx11PublishedBuffer target, float[] values, int stride)
     {
         if (target == null || !ClientPlugin.Contracts.CatalogContract.StructuredFloats(values,stride))
             return;
@@ -145,7 +145,7 @@ public static class CatalogImages
         PublishUpload(target, buffer, bytes/stride, 1, 1, stride);
     }
 
-    static void PublishUpload(PublishedBuffer target, SharpDX.Direct3D11.Resource resource,
+    static void PublishUpload(Dx11PublishedBuffer target, SharpDX.Direct3D11.Resource resource,
         int width, int height, int depth, int stride)
     {
         UploadBindable upload = null;
@@ -182,9 +182,9 @@ public static class CatalogImages
         if(string.IsNullOrWhiteSpace(packId)||string.IsNullOrWhiteSpace(name)||width<1||height<1||
             !ClientPlugin.Contracts.CatalogContract.ColorFormat(format,out int dxgi,out _))return false;
         packId=packId.Trim();name=name.Trim();
-        lock(BufferCatalog.SyncRoot)
+        lock(Dx11BufferCatalog.SyncRoot)
         {
-            if(!BufferCatalog.CanOwn(packId,name))return false;
+            if(!Dx11BufferCatalog.CanOwn(packId,name))return false;
             bool created=!Targets.TryGetValue(name,out var target);
             if(created){target=new ColorTarget{Owner=packId};target.Published=new TargetBuffer(target);}
             if(!string.Equals(target.Owner,packId,StringComparison.OrdinalIgnoreCase))return false;
@@ -195,7 +195,7 @@ public static class CatalogImages
             try{if(Ready)ApplyTarget(name,target);}
             catch{target.Width=oldWidth;target.Height=oldHeight;target.Format=oldFormat;throw;}
             if(created)Targets.Add(name,target);
-            if(!BufferCatalog.Publish(packId,name,target.Published))
+            if(!Dx11BufferCatalog.Publish(packId,name,target.Published))
             {
                 if(created){Targets.Remove(name);target.Active=false;if(target.Texture!=null){Retired.Add(target.Texture);target.Texture=null;}}
                 QueueFlush();return false;
@@ -208,7 +208,7 @@ public static class CatalogImages
     {
         if(string.IsNullOrWhiteSpace(name))return;
         foreach(float value in new[]{r,g,b,a})if(float.IsNaN(value)||float.IsInfinity(value))throw new ArgumentOutOfRangeException(nameof(value));
-        lock(BufferCatalog.SyncRoot)
+        lock(Dx11BufferCatalog.SyncRoot)
         {
             if(!Targets.TryGetValue(name.Trim(),out var target))return;
             target.Clear=new[]{r,g,b,a};if(Ready)ApplyTarget(name.Trim(),target);else QueueFlush();

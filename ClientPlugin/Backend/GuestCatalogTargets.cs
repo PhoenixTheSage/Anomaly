@@ -54,11 +54,11 @@ static class GuestCatalogTargets
                 if(reset)t.DxRegistered=false;
                 if(!t.DxRegistered)
                 {
-                    if(!Dx11Call.Try("ClientPlugin.Buffers.CatalogImages","EnsureColorTarget",new object[]{t.Owner,pair.Key,t.Width,t.Height,t.DxgiFormat},out var result)||result is not true)
+                    if(!Dx11Call.Try("ClientPlugin.Buffers.Dx11CatalogImages","EnsureColorTarget",new object[]{t.Owner,pair.Key,t.Width,t.Height,t.DxgiFormat},out var result)||result is not true)
                         throw new InvalidOperationException("DX11 refused queued catalog target: "+pair.Key);
                     t.DxRegistered=true;
                 }
-                if(t.Clear!=null&&Dx11Call.Call("ClientPlugin.Buffers.CatalogImages","ClearColorTarget",pair.Key,t.Clear[0],t.Clear[1],t.Clear[2],t.Clear[3]))t.Clear=null;
+                if(t.Clear!=null&&Dx11Call.Call("ClientPlugin.Buffers.Dx11CatalogImages","ClearColorTarget",pair.Key,t.Clear[0],t.Clear[1],t.Clear[2],t.Clear[3]))t.Clear=null;
             }
         }
     }

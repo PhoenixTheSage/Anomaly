@@ -21,7 +21,7 @@ namespace ClientPlugin.Shaders;
 
 /// <summary>
 /// Well-known type. Resolve by name:
-/// <c>ClientPlugin.Shaders.FullscreenPassRegistry</c>. Anomaly compiles and
+/// <c>ClientPlugin.Shaders.Dx11FullscreenPassRegistry</c>. Anomaly compiles and
 /// draws pack <c>Fullscreen/</c> programs. Packs do not call Draw or create
 /// RTs. <see cref="SetUniforms"/> writes the b7 blob for a program id.
 /// <see cref="SetEnabled"/> is the pack checkbox — independent of two-Replace
@@ -34,7 +34,7 @@ namespace ClientPlugin.Shaders;
 /// <see cref="RequestLitMips"/> asks for catalog <c>litMips</c>.
 /// <see cref="TryGetProgramStatus"/> is the pack Status dialog bind.
 /// </summary>
-public static class FullscreenPassRegistry
+public static class Dx11FullscreenPassRegistry
 {
     public const string IsolatedCatalog = "fullscreenIsolated";
     public const int UniformFloats = 64;
@@ -69,7 +69,7 @@ public static class FullscreenPassRegistry
         new(StringComparer.OrdinalIgnoreCase);
     static readonly Dictionary<string, float> VelocityDistanceScaleById =
         new(StringComparer.OrdinalIgnoreCase);
-    static readonly PublishedBuffer IsolatedPublished = new();
+    static readonly Dx11PublishedBuffer IsolatedPublished = new();
 
     static VertexShader vertexShader;
     static PixelShader mergeCopy;
@@ -493,7 +493,7 @@ public static class FullscreenPassRegistry
             foreach (var program in Programs)
             {
                 if (!IsLiveUnlocked(program) || program.Slot != OwnedPassSlot.AfterAtmosphere || string.IsNullOrEmpty(program.HistoryName)) continue;
-                var published = BufferCatalog.Active(program.HistoryName);
+                var published = Dx11BufferCatalog.Active(program.HistoryName);
                 if (published?.IsAvailable != true || published.Srv is not IRtvBindable history || history.Resource is not Texture2D texture) continue;
                 if (!VolumeHistoryRecovery.TryGetValue(program.HistoryName, out var checkpoint))
                     VolumeHistoryRecovery.Add(program.HistoryName, checkpoint = new RenderTextureCheckpoint());
@@ -572,7 +572,7 @@ public static class FullscreenPassRegistry
             }
         }
 
-        FrameTemporal.EnsureSnapshot();
+        Dx11FrameTemporal.EnsureSnapshot();
         scratchToggle = 0;
         IRtvBindable target = dest as IRtvBindable;
         if (target == null && dest is ICustomTexture custom)
@@ -584,7 +584,7 @@ public static class FullscreenPassRegistry
             sceneSrv = dest as ISrvBindable ?? target as ISrvBindable;
         if (sceneSrv == null)
         {
-            var up = BufferCatalog.Active(BufferCatalog.UpscaledColor);
+            var up = Dx11BufferCatalog.Active(Dx11BufferCatalog.UpscaledColor);
             if (up != null && up.IsAvailable)
                 sceneSrv = up.Srv as ISrvBindable;
         }
@@ -652,7 +652,7 @@ public static class FullscreenPassRegistry
             DisposeTargets();
             DisposeScaledUnlocked();
             IsolatedPublished.Clear();
-            BufferCatalog.Set(IsolatedCatalog, null);
+            Dx11BufferCatalog.Set(IsolatedCatalog, null);
         }
     }
 
@@ -664,7 +664,7 @@ public static class FullscreenPassRegistry
             DisposeHelpers();
             DisposeProgramsUnlocked();
             IsolatedPublished.Clear();
-            BufferCatalog.Set(IsolatedCatalog, null);
+            Dx11BufferCatalog.Set(IsolatedCatalog, null);
             Uniforms.Clear();
             ExtraSrvs.Clear();
             helpersReady = false;
@@ -752,7 +752,7 @@ public static class FullscreenPassRegistry
     static void DrawOne(MyRenderContext rc, Program prog, IRtvBindable dest, ISrvBindable scene,
         ref ISrvBindable previous, ref Program lastChain, bool outputRes)
     {
-        if (!OpaqueLightingOwnership.ShouldRun(prog.Id))
+        if (!Dx11OpaqueLightingOwnership.ShouldRun(prog.Id))
         {
             NoteDraw(prog, "opaque-lighting-owned");
             return;
@@ -954,7 +954,7 @@ public static class FullscreenPassRegistry
     {
         if (prog == null || src == null || string.IsNullOrEmpty(prog.HistoryName) || size.X <= 0 || size.Y <= 0)
             return;
-        var published = BufferCatalog.Active(prog.HistoryName);
+        var published = Dx11BufferCatalog.Active(prog.HistoryName);
         if (published == null || !published.IsAvailable || published.Width != size.X || published.Height != size.Y)
             return;
         if (published.Srv is not IRtvBindable history || ReferenceEquals(published.Srv, src))
@@ -1076,11 +1076,11 @@ public static class FullscreenPassRegistry
     static void BindComputeSrvs(MyRenderContext rc, ISrvBindable scene, Program prog)
     {
         rc.ComputeShader.SetSrv(0, scene);
-        var depth = BufferCatalog.Active(BufferCatalog.LinearDepth);
+        var depth = Dx11BufferCatalog.Active(Dx11BufferCatalog.LinearDepth);
         rc.ComputeShader.SetSrv(1, depth != null && depth.IsAvailable ? depth.Srv as ISrvBindable : null);
-        var vel = BufferCatalog.Active(BufferCatalog.Velocity);
+        var vel = Dx11BufferCatalog.Active(Dx11BufferCatalog.Velocity);
         rc.ComputeShader.SetSrv(2, vel != null && vel.IsAvailable ? vel.Srv as ISrvBindable : null);
-        var react = BufferCatalog.Active(BufferCatalog.ReactiveMask);
+        var react = Dx11BufferCatalog.Active(Dx11BufferCatalog.ReactiveMask);
         rc.ComputeShader.SetSrv(3, react != null && react.IsAvailable ? react.Srv as ISrvBindable : null);
         if (IsHdrGBufferSlot(prog.Slot))
         {
@@ -1091,11 +1091,11 @@ public static class FullscreenPassRegistry
         }
         else
         {
-            var avgLum = BufferCatalog.Active(BufferCatalog.AvgLuminance);
+            var avgLum = Dx11BufferCatalog.Active(Dx11BufferCatalog.AvgLuminance);
             rc.ComputeShader.SetSrv(4, avgLum != null && avgLum.IsAvailable ? avgLum.Srv as ISrvBindable : null);
-            var bloom = BufferCatalog.Active(BufferCatalog.Bloom);
+            var bloom = Dx11BufferCatalog.Active(Dx11BufferCatalog.Bloom);
             rc.ComputeShader.SetSrv(5, bloom != null && bloom.IsAvailable ? bloom.Srv as ISrvBindable : null);
-            var dirt = BufferCatalog.Active(BufferCatalog.Dirt);
+            var dirt = Dx11BufferCatalog.Active(Dx11BufferCatalog.Dirt);
             rc.ComputeShader.SetSrv(6, dirt != null && dirt.IsAvailable ? dirt.Srv as ISrvBindable : null);
         }
 
@@ -1260,7 +1260,7 @@ public static class FullscreenPassRegistry
         prog.LastDrawTick = Environment.TickCount;
     }
 
-    static void RecordProduction(Program program) { ++program.Executions; program.LastProducedFrame = FrameTemporal.FrameIndex; }
+    static void RecordProduction(Program program) { ++program.Executions; program.LastProducedFrame = Dx11FrameTemporal.FrameIndex; }
 
     public static object[] GetExecutionState(string id)
     {
@@ -1278,7 +1278,7 @@ public static class FullscreenPassRegistry
         if(commands==null)throw new ArgumentNullException(nameof(commands));
         if(commands.Length==0)return;
         var rc=context.Rc;
-        ISrvBindable Image(string name)=>name==null || name=="sceneColor"?context.SceneColor as ISrvBindable:BufferCatalog.Active(name)?.Srv as ISrvBindable;
+        ISrvBindable Image(string name)=>name==null || name=="sceneColor"?context.SceneColor as ISrvBindable:Dx11BufferCatalog.Active(name)?.Srv as ISrvBindable;
         IRtvBindable Target(string name)
         {
             var target=Image(name) as IRtvBindable;
@@ -1384,11 +1384,11 @@ public static class FullscreenPassRegistry
         rc.PixelShader.SetSampler(1, MySamplerStateManager.Linear);
         rc.PixelShader.SetSampler(2, MySamplerStateManager.CloudSampler);
         rc.PixelShader.SetSrv(0, scene);
-        var depth = BufferCatalog.Active(BufferCatalog.LinearDepth);
+        var depth = Dx11BufferCatalog.Active(Dx11BufferCatalog.LinearDepth);
         rc.PixelShader.SetSrv(1, depth != null && depth.IsAvailable ? depth.Srv as ISrvBindable : null);
-        var vel = BufferCatalog.Active(BufferCatalog.Velocity);
+        var vel = Dx11BufferCatalog.Active(Dx11BufferCatalog.Velocity);
         rc.PixelShader.SetSrv(2, vel != null && vel.IsAvailable ? vel.Srv as ISrvBindable : null);
-        var react = BufferCatalog.Active(BufferCatalog.ReactiveMask);
+        var react = Dx11BufferCatalog.Active(Dx11BufferCatalog.ReactiveMask);
         rc.PixelShader.SetSrv(3, react != null && react.IsAvailable ? react.Srv as ISrvBindable : null);
         var hdr = IsHdrGBufferSlot(prog.Slot);
         if (hdr)
@@ -1400,11 +1400,11 @@ public static class FullscreenPassRegistry
         }
         else
         {
-            var avgLum = BufferCatalog.Active(BufferCatalog.AvgLuminance);
+            var avgLum = Dx11BufferCatalog.Active(Dx11BufferCatalog.AvgLuminance);
             rc.PixelShader.SetSrv(4, avgLum != null && avgLum.IsAvailable ? avgLum.Srv as ISrvBindable : null);
-            var bloom = BufferCatalog.Active(BufferCatalog.Bloom);
+            var bloom = Dx11BufferCatalog.Active(Dx11BufferCatalog.Bloom);
             rc.PixelShader.SetSrv(5, bloom != null && bloom.IsAvailable ? bloom.Srv as ISrvBindable : null);
-            var dirt = BufferCatalog.Active(BufferCatalog.Dirt);
+            var dirt = Dx11BufferCatalog.Active(Dx11BufferCatalog.Dirt);
             rc.PixelShader.SetSrv(6, dirt != null && dirt.IsAvailable ? dirt.Srv as ISrvBindable : null);
         }
 
@@ -1427,7 +1427,7 @@ public static class FullscreenPassRegistry
             var bind = binds[i];
             if (!IsPackSrvSlot(bind.Slot))
                 continue;
-            var buf = BufferCatalog.Active(bind.CatalogName);
+            var buf = Dx11BufferCatalog.Active(bind.CatalogName);
             var srv = buf != null && buf.IsAvailable ? buf.Srv as ISrvBindable : null;
             if (compute)
                 rc.ComputeShader.SetSrv(bind.Slot, srv);
@@ -1463,8 +1463,8 @@ public static class FullscreenPassRegistry
     {
         if (!hdr)
             return;
-        var lights = PointLightCatalog.SrvOrDummy(BufferCatalog.PointLights);
-        var tiles = PointLightCatalog.SrvOrDummy(BufferCatalog.TileIndices);
+        var lights = PointLightCatalog.SrvOrDummy(Dx11BufferCatalog.PointLights);
+        var tiles = PointLightCatalog.SrvOrDummy(Dx11BufferCatalog.TileIndices);
         var frame = MyCommon.FrameConstants;
         if (compute)
         {
@@ -1555,14 +1555,14 @@ public static class FullscreenPassRegistry
     {
         if (extrasCb == null)
             return;
-        FrameTemporal.EnsureSnapshot();
+        Dx11FrameTemporal.EnsureSnapshot();
         var scene = sceneSize ?? SceneSize(outputRes);
         var pass = passSize ?? scene;
         var w = pass.X > 0 ? pass.X : 1;
         var h = pass.Y > 0 ? pass.Y : 1;
         var sw = scene.X > 0 ? scene.X : 1;
         var sh = scene.Y > 0 ? scene.Y : 1;
-        var vel = BufferCatalog.Active(BufferCatalog.Velocity);
+        var vel = Dx11BufferCatalog.Active(Dx11BufferCatalog.Velocity);
         var hist = VelocityRegistry.Active;
         var cb = new ExtrasCb
         {
@@ -1571,29 +1571,29 @@ public static class FullscreenPassRegistry
             HasVelocity = vel != null && vel.IsAvailable ? 1u : 0u,
             HistoryValid = hist != null && hist.HistoryValid ? 1u : 0u,
             AttachCount = 0,
-            FrameIndex = FrameTemporal.FrameIndex,
-            JitterOffset = new Vector2(FrameTemporal.JitterX, FrameTemporal.JitterY),
-            SafetyScale = FrameTemporal.SafetyScale,
+            FrameIndex = Dx11FrameTemporal.FrameIndex,
+            JitterOffset = new Vector2(Dx11FrameTemporal.JitterX, Dx11FrameTemporal.JitterY),
+            SafetyScale = Dx11FrameTemporal.SafetyScale,
             SafetyPad = 0f,
-            UnjitteredViewProj = FrameTemporal.UnjitteredViewProj,
-            PrevViewProj = FrameTemporal.PrevViewProj,
-            CameraToWorldR0 = FrameTemporal.CameraToWorldRow(0),
-            CameraToWorldR1 = FrameTemporal.CameraToWorldRow(1),
-            CameraToWorldR2 = FrameTemporal.CameraToWorldRow(2),
-            ProjScale = FrameTemporal.ProjScale,
+            UnjitteredViewProj = Dx11FrameTemporal.UnjitteredViewProj,
+            PrevViewProj = Dx11FrameTemporal.PrevViewProj,
+            CameraToWorldR0 = Dx11FrameTemporal.CameraToWorldRow(0),
+            CameraToWorldR1 = Dx11FrameTemporal.CameraToWorldRow(1),
+            CameraToWorldR2 = Dx11FrameTemporal.CameraToWorldRow(2),
+            ProjScale = Dx11FrameTemporal.ProjScale,
             CameraToWorldPad = Vector2.Zero,
             SceneSize = new Vector2(sw, sh),
             InvSceneSize = new Vector2(1f / sw, 1f / sh),
-            SunColor = FrameTemporal.SunColor,
-            SunDiffuse = FrameTemporal.SunDiffuse,
-            SunToward = FrameTemporal.SunToward,
-            SkyLuma = FrameTemporal.SkyLuma,
-            SkyAmbient = FrameTemporal.SkyAmbient,
+            SunColor = Dx11FrameTemporal.SunColor,
+            SunDiffuse = Dx11FrameTemporal.SunDiffuse,
+            SunToward = Dx11FrameTemporal.SunToward,
+            SkyLuma = Dx11FrameTemporal.SkyLuma,
+            SkyAmbient = Dx11FrameTemporal.SkyAmbient,
             SkyAmbientPad = 0f,
-            PlanetAirTop = FrameTemporal.PlanetAirTop,
-            VisualAtmoCeil = FrameTemporal.VisualAtmoCeil,
-            VolumeSkipFloor = FrameTemporal.VolumeSkipFloor,
-            VolumeSkipMul = FrameTemporal.VolumeSkipMul
+            PlanetAirTop = Dx11FrameTemporal.PlanetAirTop,
+            VisualAtmoCeil = Dx11FrameTemporal.VisualAtmoCeil,
+            VolumeSkipFloor = Dx11FrameTemporal.VolumeSkipFloor,
+            VolumeSkipMul = Dx11FrameTemporal.VolumeSkipMul
         };
         var mapping = MyMapping.MapDiscard(rc, extrasCb);
         mapping.WriteAndPosition(ref cb);
@@ -1939,23 +1939,23 @@ public static class FullscreenPassRegistry
             return;
         var native = isolated.Resource != null ? isolated.Resource.NativePointer : IntPtr.Zero;
         IsolatedPublished.Publish(isolated, native, scratchW, scratchH);
-        BufferCatalog.Set(IsolatedCatalog, IsolatedPublished);
+        Dx11BufferCatalog.Set(IsolatedCatalog, IsolatedPublished);
     }
 
     static void PublishNamed(Program prog, IRtvTexture isolated)
     {
         if (isolated == null || string.IsNullOrEmpty(prog.OutputName))
             return;
-        if (BufferCatalog.IsReservedName(prog.OutputName))
+        if (Dx11BufferCatalog.IsReservedName(prog.OutputName))
             return;
         var native = isolated.Resource != null ? isolated.Resource.NativePointer : IntPtr.Zero;
-        var published = prog.Published ?? new PublishedBuffer();
+        var published = prog.Published ?? new Dx11PublishedBuffer();
         published.Publish(isolated, native, scratchW, scratchH);
         prog.Published = published;
         if (!string.IsNullOrEmpty(prog.PackId))
-            BufferCatalog.Publish(prog.PackId, prog.OutputName, published);
+            Dx11BufferCatalog.Publish(prog.PackId, prog.OutputName, published);
         else
-            BufferCatalog.Set(prog.OutputName, published);
+            Dx11BufferCatalog.Set(prog.OutputName, published);
     }
 
     static bool CanMergeToLBuffer(OwnedPassSlot slot)
@@ -1968,7 +1968,7 @@ public static class FullscreenPassRegistry
 
     static string FindHlsl(string fileName)
     {
-        if (ShaderPackRegistry.TryResolveOverlay(fileName, out var overlay) && File.Exists(overlay))
+        if (Dx11ShaderPackRegistry.TryResolveOverlay(fileName, out var overlay) && File.Exists(overlay))
             return overlay;
         if (!string.IsNullOrEmpty(ShaderCompileIntercept.IncludeDirectory))
         {
@@ -2037,9 +2037,9 @@ public static class FullscreenPassRegistry
             if (string.IsNullOrEmpty(Programs[i].OutputName))
                 continue;
             if (!string.IsNullOrEmpty(Programs[i].PackId))
-                BufferCatalog.Unpublish(Programs[i].PackId, Programs[i].OutputName);
+                Dx11BufferCatalog.Unpublish(Programs[i].PackId, Programs[i].OutputName);
             else
-                BufferCatalog.Set(Programs[i].OutputName, null);
+                Dx11BufferCatalog.Set(Programs[i].OutputName, null);
         }
     }
 
@@ -2199,7 +2199,7 @@ public static class FullscreenPassRegistry
         public PixelShader Shader;
         public ComputeShader Compute;
         public bool ComputeTried;
-        public PublishedBuffer Published;
+        public Dx11PublishedBuffer Published;
         public float Scale = 1f;
         public float VelocityDistanceScale = 1f;
         public string HistoryName;

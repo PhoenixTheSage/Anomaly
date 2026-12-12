@@ -23,7 +23,7 @@ static class CameraVelocitySchedulerDonePatch
         GBufferVelocity.CaptureTarget3Checkpoint(Target3Checkpoint.SchedulerEnd);
         GBufferVelocity.ApplySchedulerEndProbe();
         CameraVelocityPass.Execute();
-        RayScene.NotifyCompleted();
+        Dx11RayScene.NotifyCompleted();
     }
 }
 
@@ -39,7 +39,7 @@ static class CameraVelocityScreenResourcesPatch
     {
         CameraVelocityPass.OnResolutionChanged();
         OwnedBuffersPass.OnResolutionChanged();
-        OwnedPassRegistry.OnResolutionChanged();
+        Dx11OwnedPassRegistry.OnResolutionChanged();
     }
 }
 
@@ -54,16 +54,16 @@ static class CameraVelocityDeviceEndPatch
     static void Prefix()
     {
         CameraVelocityPass.Release();
-        CelestialBackgroundRegistry.Release();
-        VolumetricMediumRegistry.Release();
+        Dx11CelestialBackgroundRegistry.Release();
+        Dx11VolumetricMediumRegistry.Release();
         DirectionalVolumeShadows.Release();
         FarSunShadows.Release();
         VolumetricIntegrator.Release();
         SharedVolumetricRenderer.Release();
         OwnedBuffersPass.Release();
         VelocityDebugPass.Release();
-        ShaderBindRegistry.Release();
-        OwnedPassRegistry.Release();
+        Dx11ShaderBindRegistry.Release();
+        Dx11OwnedPassRegistry.Release();
         PointLightCatalog.Release();
         PointShadowPass.Release();
     }

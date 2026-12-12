@@ -42,7 +42,7 @@ Open these from the [Anomaly repo](https://github.com/PhoenixTheSage/Anomaly) wh
 
 ## Implementation
 
-Shared volume CPU sources live under ClientPlugin/Backend: FacadeVolumes routes pending/guest/companion calls; VolumeRegistryState owns validation and frame transactions; VolumetricShaderSource composes provider kernels; VolumetricInteriorSnapshot captures airtight topology; VolumeInteriorData packs common grid/cell buffers. Anomaly.Dx11 compiles the same device-free state/composer/snapshot/packing sources explicitly and retains its device wrappers under ShaderFramework.
+Shared volume CPU sources live under ClientPlugin/Backend: FacadeVolumes routes pending/guest/DX11 calls; VolumeRegistryState owns validation and frame transactions; VolumetricShaderSource composes provider kernels; VolumetricInteriorSnapshot captures airtight topology; VolumeInteriorData packs common grid/cell buffers. Anomaly.Dx11 compiles the same device-free state/composer/snapshot/packing sources explicitly and retains its device wrappers under ShaderFramework.
 
 VolumeShadowViews owns shared directional projection policy. GuestVolumeShadows requests Anomaly-owned D32 targets through the renderer's early copied scene callback. SE-Vulkan VulkanGuestDepth and VulkanVoxels.GuestDepth collect real engine sources independently of main culling; CaptureSceneDepth exposes current collection provenance. Shared volume activation is still pending.
 
@@ -67,8 +67,8 @@ VolumeShadowViews owns shared directional projection policy. GuestVolumeShadows 
 | [AnomalyFullscreen.hlsli](https://github.com/PhoenixTheSage/Anomaly/blob/main/Assets/Shaders/AnomalyFullscreen.hlsli) | Fullscreen bus t0–t13 / b0 `frame_` via `Frame.hlsli` (HDR slots) / b6 / b7; `ANOMALY_PACK_SRVn_TYPE` for t7–t9 and t12–t13; `AnomalyScenePixel` / `AnomalySceneUvOffset` / `AnomalyLightingUv` / `AnomalyLightingViewPos` / `AnomalyLightingViewPosUnjittered` / `AnomalyViewToLightingUv` / `AnomalyViewToDepthUv` / `AnomalyLightingN` / `AnomalyIgn` / `AnomalyIgnWorld` / `AnomalyIsolatedSub` / `AnomalyIsolatedSubEnergy` / `AnomalyVolumeSunShadow` / `AnomalyVolumeCeil` / `AnomalyClampRadialToCeil` / `AnomalyVolumeCeilFade` |
 | [MeshDepth.hlsl](https://github.com/PhoenixTheSage/Anomaly/blob/main/Assets/Shaders/MeshDepth.hlsl) | Light-space skinned VS + euclidean distance PS (no Depth z-clamp) |
 | [FrameTemporal.cs](https://github.com/PhoenixTheSage/Anomaly/blob/main/ClientPlugin/ShaderFramework/FrameTemporal.cs) | Jitter + unjittered VP + `SafetyScale` + sun / sky / planet air extras |
-| [PlanetAtmosphere.cs](https://github.com/PhoenixTheSage/Anomaly/blob/main/ClientPlugin/Backend/PlanetAtmosphere.cs) | Device-free game-thread planet/terrain/air snapshot compiled by core and DX11 companion |
-| [LocalCharacter.cs](https://github.com/PhoenixTheSage/Anomaly/blob/main/ClientPlugin/Backend/LocalCharacter.cs) | Device-free game-thread local player actor id; compiled by the shared core and DX11 companion |
+| [PlanetAtmosphere.cs](https://github.com/PhoenixTheSage/Anomaly/blob/main/ClientPlugin/Backend/PlanetAtmosphere.cs) | Device-free game-thread planet/terrain/air snapshot shared by the guest path and the DX11 framework |
+| [LocalCharacter.cs](https://github.com/PhoenixTheSage/Anomaly/blob/main/ClientPlugin/Backend/LocalCharacter.cs) | Device-free game-thread local player actor id; shared by the guest path and the DX11 framework |
 | [CameraVelocityPass.cs](https://github.com/PhoenixTheSage/Anomaly/blob/main/ClientPlugin/ShaderFramework/CameraVelocityPass.cs) | Camera MV |
 | [Anomaly.hlsli](https://github.com/PhoenixTheSage/Anomaly/blob/main/Assets/Shaders/Anomaly.hlsli) | Geometry velocity CB / prev-world (VS reconstruct) |
 | [LightingSlots.hlsli](https://github.com/PhoenixTheSage/Anomaly/blob/main/Assets/Shaders/Anomaly/LightingSlots.hlsli) | Lighting t5 / b6 |

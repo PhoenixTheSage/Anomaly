@@ -2,8 +2,6 @@ using System.Reflection;
 using VRage.Plugins;
 using ClientPlugin.RichHud;
 
-[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Anomaly.Dx11")]
-
 #if !LOCAL_BUILD
 [assembly: AssemblyVersion("1.17.0.0")]
 [assembly: AssemblyFileVersion("1.17.0.0")]
@@ -12,10 +10,10 @@ using ClientPlugin.RichHud;
 namespace ClientPlugin;
 
 /// <summary>
-/// Pulsar entry. This assembly does not reference VRage.Render11 or SharpDX
-/// and installs only the shared Reflex game lifecycle hooks when requested.
-/// <see cref="Backend.RenderHost"/> loads Anomaly.Dx11
-/// only when the operational renderer is DX11.
+/// Pulsar entry. Installs only the shared Reflex game lifecycle hooks when
+/// requested. <see cref="Backend.RenderHost"/> installs the DX11 framework
+/// (<see cref="Dx11Plugin"/>) only when the operational renderer is DX11;
+/// on Vulkan no VRage.Render11 or SharpDX code runs.
 /// </summary>
 public sealed class Plugin : IPlugin
 {
@@ -43,7 +41,6 @@ public sealed class Plugin : IPlugin
     {
         Backend.RenderHost.Dispose();
         RichHudSupport.Shutdown();
-        Backend.SatelliteAssembly.Reset();
         DebugLog.Close();
     }
 

@@ -150,7 +150,7 @@ acceptance and the remaining native contracts are still required.
 
 The core now exposes ShaderBindRegistry with DX11's register constants and
 RequestSrv(string, string, int = -1) reflection signature. Reservations made
-before renderer selection replay into the DX11 companion. Both adapters use
+before renderer selection replay into the DX11 framework. Both adapters use
 one device-free reservation model. Automatic registration is idempotent; a
 failed move into an occupied slot retains the original request. Automatic
 lighting/post slots are t6–t9; atmosphere keeps engine t5 and velocity t6,

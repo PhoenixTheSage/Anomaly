@@ -58,6 +58,8 @@ Windows Space Engineers with [Pulsar](https://github.com/SpaceGT/Pulsar). Enable
 
 - [[Pick-a-path|Pick a path]]
 - [[How-the-frame-works|How the frame works]]
+- [[Settings-and-diagnostics|Settings and diagnostics]]
+- [[Building-from-source|Building from source]]
 
 **Ship HLSL**
 

@@ -2,6 +2,14 @@
 
 Anomaly uses semantic versioning. The project began at `1.0.0`; the lineage below is reconstructed from repository history so the current version reflects shipped capability rather than the inherited SE-DLSS version.
 
+## 1.19.0 — 2026-12-12
+
+- Merge `Anomaly.Dx11.dll` into `Anomaly.dll`. Pulsar compiles one assembly per hub entry, so PluginHub installs never received the DX11 framework; `Anomaly.xml` now lists `ClientPlugin`. The DX11 framework (`Dx11Plugin`, `Dx11*` registries) is installed only after the renderer commits DX11 and is reached only through `Dx11Call`, so Vulkan sessions never load SharpDX or `VRage.Render11`.
+- Rename the DX11 implementations of public facades with a `Dx11` prefix; the facade names packs call are unchanged. Remove satellite lookup.
+- Declare `[assembly: SEVulkan.DualRenderer]`, the SE-Vulkan opt-in that replaces the RendererRoute handshake check.
+- `RenderTrace`, `Config` status and Rich HUD settings no longer touch DX11 types on Vulkan; settings install once the renderer route is decided on both renderers.
+- Align the source (PluginHub) and MSBuild assembly versions with the release version.
+
 ## 1.18.0 — 2026-12-09
 
 - Add `BufferCatalog.SetConsumerDemand`/`ReleaseConsumerDemand` so plugins declare which owned products (velocity, linearDepth, Hi-Z, history color/depth, reactive mask, lit mips) they read; Anomaly produces only the union of declared demand, while undeclared legacy consumers keep historical production.

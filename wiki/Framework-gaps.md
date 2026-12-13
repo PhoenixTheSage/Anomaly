@@ -99,6 +99,19 @@ hooks for billboard, attached-light, particle and HUD-marker consumers so they c
 sample the same pose and timestamp. Validate on both backends with retained and
 skipped simulation frames, a camera cut, and a moving cockpit at high refresh.
 
+**Screen-anchored HUD billboards (2026-12-13).** Rich HUD places every quad in
+world space 5 cm in front of the game's camera for that update
+(`HudMain.PixelToWorld`). When a backend draws from an interpolated camera, the
+HUD visibly shakes: a millimetre of camera movement shifts it across the screen
+and it snaps back at each update. SE-Vulkan now rebases near-camera
+(within 2 m) LDR/PostPP billboards from the game camera into the drawn camera when
+it collects them (`VulkanBillboards.RebaseHud`). DX11 is unaffected unless Smooth
+Frames interpolates the camera without the same rebase. The pose provider above
+should publish the game pose and the drawn pose together, and specify this
+rebase as the rule for screen-anchored billboards, so each backend and
+interpolator does not have to rediscover it. Any future Anomaly overlay drawn as
+near-camera billboards depends on it.
+
 ### Slice AI follow-up — NVIDIA Reflex lifecycle service (2026-11-02)
 
 Reflex runtime overlay gap (2026-11-03): SE-Reflex can feed the public shared Stats.Timing collector on DX11/Vulkan without renderer hooks. Current optional public diagnostic tuples expose simulation/render/present/GPU timestamps, but omit input-sample time; the shared Reflex admission path does not yet mark the actual hardware-input sample. The new display therefore labels simulation-to-GPU frame latency precisely and reports input latency unavailable. Concrete follow-up: Anomaly should own a versioned device-free timing snapshot with input-sample capability/validity and per-frame epoch/identity, dispatch INPUT_SAMPLE at the verified common game input-poll boundary on both backends, and expose its driver timestamp through optional versioned DX11/Vulkan endpoints without changing the existing 13-field v1 tuple. Missing markers must remain unavailable; simulation start must not silently substitute for an input event. Peripheral/display latency needs separate hardware telemetry and is not implied by this work.

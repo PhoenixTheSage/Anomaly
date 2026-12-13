@@ -182,7 +182,7 @@ internal static class GuestNamedStages
     static string Relative(string root,string path)=>Path.GetFullPath(path).Substring(Path.GetFullPath(root).TrimEnd('\\','/').Length+1).Replace('\\','/');
     static string Materialize(string hash,SortedDictionary<string,byte[]> files)
     {
-        string cache=Path.Combine(Path.GetTempPath(),"anomaly-owned-generations"),root=Path.Combine(cache,hash);Directory.CreateDirectory(cache);
+        string cache=AnomalyCache.Folder("owned-generations"),root=Path.Combine(cache,hash);
         if(!Directory.Exists(root))
         {
             string temporary=Path.Combine(cache,hash+"."+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(temporary);

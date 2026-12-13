@@ -23,7 +23,7 @@ public sealed class PackDefinition
         string hash;
         using (var sha = System.Security.Cryptography.SHA256.Create())
         using (var stream = File.OpenRead(root)) hash = BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "").ToLowerInvariant();
-        string extract = Path.Combine(cacheRoot ?? Path.Combine(Path.GetTempPath(), "anomaly-pack-cache"), hash);
+        string extract = Path.Combine(cacheRoot ?? AnomalyCache.Folder("pack-cache"), hash);
         lock (ExtractionGate)
         {
             string complete = Path.Combine(extract, ".anomaly-extracted");

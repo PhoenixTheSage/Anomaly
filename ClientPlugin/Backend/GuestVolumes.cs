@@ -50,7 +50,7 @@ internal static class GuestVolumes
         long current=GuestBridgeClient.ResourceEpoch;
         if(epoch!=current){epoch=current;history=false;active=false;foreach(var p in shaders){p.Pipeline=0;p.Status="source";p.Error=null;}}
         if(signature==key && shaders.Length!=0)return;
-        string root=Path.Combine(assets,"Shaders"),folder=Path.Combine(Path.GetTempPath(),"anomaly-shared-volume");Directory.CreateDirectory(folder);
+        string root=Path.Combine(assets,"Shaders"),folder=AnomalyCache.Folder("shared-volume");
         GuestProgram Add(string name,string text,bool compute=false,int contract=1)
         {
             string file=Path.Combine(folder,name+".hlsl");File.WriteAllText(file,text);

@@ -54,7 +54,7 @@ static class GuestOwned
         if(File.Exists(merge))
             for(int mode=0;mode<4;mode++)
             {
-                string generated=Path.Combine(Path.GetTempPath(),"anomaly-guest-sources","anomaly-merge-"+mode+".hlsl");
+                string generated=Path.Combine(AnomalyCache.Folder("sources"),"anomaly-merge-"+mode+".hlsl");
                 Directory.CreateDirectory(Path.GetDirectoryName(generated));
                 File.WriteAllText(generated,"#define MERGE_MODE "+mode+"\n"+File.ReadAllText(merge).Replace("register(s0)","register(s1)"));
                 string id="anomaly.helper.Merge"+mode;
@@ -67,13 +67,13 @@ static class GuestOwned
             if(!File.Exists(source))continue;
             if(name.StartsWith("ReactiveStamp"))
             {
-                string generated=Path.Combine(Path.GetTempPath(),"anomaly-guest-sources","anomaly-"+name+".hlsl");
+                string generated=Path.Combine(AnomalyCache.Folder("sources"),"anomaly-"+name+".hlsl");
                 File.WriteAllText(generated,"#define STAMP_ALPHA "+(name=="ReactiveStampAlpha"?"1":"0")+"\n"+File.ReadAllText(source));source=generated;
             }
             string id="anomaly.helper."+name;GuestPassList.AddProgram(id,"AfterLighting",source,"PublishOnly");
             foreach(var program in GuestPassList.Snapshot())if(program.Id==id)program.Helper=true;
         }
-        string clearPath=Path.Combine(Path.GetTempPath(),"anomaly-guest-sources","anomaly-clear-color.hlsl");
+        string clearPath=Path.Combine(AnomalyCache.Folder("sources"),"anomaly-clear-color.hlsl");
         File.WriteAllText(clearPath,"cbuffer Value:register(b7){float4 Color;}float4 main():SV_Target{return Color;}");
         GuestPassList.AddProgram("anomaly.helper.ClearColor","AfterLighting",clearPath,"PublishOnly");
         foreach(var program in GuestPassList.Snapshot())if(program.Id=="anomaly.helper.ClearColor")program.Helper=true;

@@ -15,6 +15,7 @@
     <Compile Include="..\..\ClientPlugin\Backend\GuestMark.cs" Link="GuestMark.cs" />
     <Compile Include="..\..\ClientPlugin\Backend\GuestPassList.cs" Link="GuestPassList.cs" />
     <Compile Include="..\..\ClientPlugin\Backend\PackDefinition.cs" Link="PackDefinition.cs" />
+    <Compile Include="..\..\ClientPlugin\Backend\AnomalyCache.cs" Link="AnomalyCache.cs" />
     <Compile Include="..\..\ClientPlugin\Backend\RendererPaths.cs" Link="RendererPaths.cs" />
   </ItemGroup>
 </Project>

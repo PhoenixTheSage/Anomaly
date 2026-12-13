@@ -55,8 +55,7 @@ static class GuestCompiler
             Report("waiting for SE-Vulkan shader compiler");
             return;
         }
-        string cache = Path.Combine(Path.GetTempPath(), "anomaly-guest-spirv");
-        Directory.CreateDirectory(cache);
+        string cache = AnomalyCache.Folder("spirv");
         object bundled;
         try { bundled = compiler.GetMethod("CreateBundled", BindingFlags.Public | BindingFlags.Static)
             ?.Invoke(null, new object[] { cache }); }
@@ -97,7 +96,7 @@ static class GuestCompiler
     {
         var compiler=Find("ClientPlugin.Rendering.Shaders.VulkanShaderCompiler");
         if(compiler==null)throw new InvalidOperationException("waiting for SE-Vulkan shader compiler");
-        string cache=Path.Combine(Path.GetTempPath(),"anomaly-guest-spirv");Directory.CreateDirectory(cache);
+        string cache=AnomalyCache.Folder("spirv");
         var bundled=compiler.GetMethod("CreateBundled",BindingFlags.Public|BindingFlags.Static)?.Invoke(null,new object[]{cache});
         if(bundled==null)throw new InvalidOperationException("SE-Vulkan bundled shader compiler unavailable");
         try
@@ -282,7 +281,7 @@ static class GuestCompiler
     {
         if (profile != 0 && profile != 1 && profile != 3 && profile != 4) throw new ArgumentOutOfRangeException(nameof(profile), "Vulkan ray tenants compile vertex, pixel, compute and ray-query compute shaders.");
         var compiler = Find("ClientPlugin.Rendering.Shaders.VulkanShaderCompiler") ?? throw new InvalidOperationException("waiting for SE-Vulkan shader compiler");
-        string cache = Path.Combine(Path.GetTempPath(), "anomaly-guest-spirv"); Directory.CreateDirectory(cache);
+        string cache = AnomalyCache.Folder("spirv");
         var bundled = compiler.GetMethod("CreateBundled", BindingFlags.Public | BindingFlags.Static)?.Invoke(null, new object[] { cache })
             ?? throw new InvalidOperationException("SE-Vulkan bundled shader compiler unavailable");
         try
@@ -304,8 +303,7 @@ static class GuestCompiler
 
     static string WriteTemp(string name, string source)
     {
-        string dir = Path.Combine(Path.GetTempPath(), "anomaly-guest-sources");
-        Directory.CreateDirectory(dir);
+        string dir = AnomalyCache.Folder("sources");
         string path = Path.Combine(dir, name);
         File.WriteAllText(path, source);
         return path;
@@ -342,7 +340,7 @@ static class GuestCompiler
             string source = program.SourceFile ?? program.File;
             if (string.IsNullOrEmpty(source) || !source.EndsWith(".hlsli", StringComparison.OrdinalIgnoreCase))
                 continue;
-            string generated = Path.Combine(Path.GetTempPath(), "anomaly-guest-sources", "anomaly-volume-" + Safe(program.Id) + ".hlsl");
+            string generated = Path.Combine(AnomalyCache.Folder("sources"), "anomaly-volume-" + Safe(program.Id) + ".hlsl");
             if (!string.Equals(program.File, generated, StringComparison.OrdinalIgnoreCase))
             {
                 WriteTemp(Path.GetFileName(generated), VolumeCompute(source, assetFolder));
@@ -406,8 +404,7 @@ static class GuestCompiler
     // probe selects DX11's ANOMALY_CELESTIAL_PROBE entry: face rays, isProbe=1 and no scene fog.
     static string WriteCelestialIncludes(bool probe)
     {
-        string dir = Path.Combine(Path.GetTempPath(), probe ? "anomaly-guest-celestial-probe" : "anomaly-guest-celestial");
-        Directory.CreateDirectory(dir);
+        string dir = AnomalyCache.Folder(probe ? "celestial-probe" : "celestial");
         File.WriteAllText(Path.Combine(dir, "Frame.hlsli"),
             "struct AnomalyGuestLight { float3 directionalLightVec; float SunDiscIntensity; float3 SunDiscColor; float skyboxBrightness; float3 directionalLightColor; float envSkyboxBrightness; };\n" +
             "struct AnomalyGuestFog { float3 color; float sky; };\n" +

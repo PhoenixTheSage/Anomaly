@@ -2,6 +2,11 @@
 
 Anomaly uses semantic versioning. The project began at `1.0.0`; the lineage below is reconstructed from repository history so the current version reflects shipped capability rather than the inherited SE-DLSS version.
 
+## 1.19.1 — 2026-12-13
+
+- Keep generated shader sources, compiled SPIR-V, pack extraction and source generations under `<UserDataPath>/Anomaly/Cache` (new `AnomalyCache`) instead of fixed folders in the system temp directory. On Linux `/tmp` is shared, so a pre-created folder could plant symlinks or SPIR-V cache hits. Fingerprinted generation folders older than 14 days are pruned on first use each session, and on Windows the legacy `%TEMP%\anomaly-*` and `AnomalyPacks` folders are removed. The first Vulkan launch after updating recompiles guest shaders once.
+- Drop the machine-specific `T:\SteamLibrary` Bin64 fallback from `ClientPlugin.csproj`; set a custom game folder in `Directory.Build.props.user`.
+
 ## 1.19.0 — 2026-12-12
 
 - Merge `Anomaly.Dx11.dll` into `Anomaly.dll`. Pulsar compiles one assembly per hub entry, so PluginHub installs never received the DX11 framework; `Anomaly.xml` now lists `ClientPlugin`. The DX11 framework (`Dx11Plugin`, `Dx11*` registries) is installed only after the renderer commits DX11 and is reached only through `Dx11Call`, so Vulkan sessions never load SharpDX or `VRage.Render11`.

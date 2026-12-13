@@ -75,7 +75,7 @@ public sealed class PackSourceSnapshot
             foreach(var file in sources){writer.Write(file.Key);writer.Write(file.Value.Length);writer.Write(file.Value);}
             writer.Flush();using(var sha=SHA256.Create())Fingerprint=BitConverter.ToString(sha.ComputeHash(stream.ToArray())).Replace("-","").ToLowerInvariant();
         }
-        string cache=Path.GetFullPath(cacheRoot??Path.Combine(Path.GetTempPath(),"anomaly-pack-generations"));Directory.CreateDirectory(cache);
+        string cache=Path.GetFullPath(cacheRoot??AnomalyCache.Folder("pack-generations"));Directory.CreateDirectory(cache);
         Root=Path.Combine(cache,Fingerprint);
         if(!Directory.Exists(Root))
         {

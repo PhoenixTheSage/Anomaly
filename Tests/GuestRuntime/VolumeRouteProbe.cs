@@ -7,7 +7,7 @@ using ClientPlugin.Backend;
 using ClientPlugin.Shaders;
 using ClientPlugin.Buffers;
 using VRageMath;
-using DxVolumes=volumedx::ClientPlugin.Shaders.VolumetricMediumRegistry;
+using DxVolumes=volumedx::ClientPlugin.Shaders.Dx11VolumetricMediumRegistry;
 
 static partial class Program
 {

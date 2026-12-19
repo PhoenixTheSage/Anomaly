@@ -1,3 +1,14 @@
+### Slice AI follow-up — voxel draw-index on Vulkan; no voxel-owner contract yet (2026-12-19)
+
+SE-Vulkan prototyped batching voxel G-buffer draws (opt-in `SE_VULKAN_VOXEL_INDEXED=1`; write-up in SE-Vulkan `Docs/Performance-2026-12-18-VoxelDrawIndex.md`). The stock voxel pipelines (20, 21) get a host-built twin. Its `Object` block moves from `b2` to a `ByteAddressBuffer` at set 3, binding 128, read at `InstanceIndex * 16`, so consecutive cells of one material record as one `vkCmdDrawIndexedIndirect`. It is not a default: it halved one recording wait but cost more on the emission job, and the frame did not improve.
+
+Gaps this leaves for Anomaly:
+
+1. **Voxel owners stay per-draw.** A pack that owns the voxel G-buffer stages (`post.geometry`, for example an `ANOMALY_VELOCITY` voxel owner) replaces the whole pipeline, so it never gets a twin. Velocity voxel pipelines are excluded too, because their motion rows are per-draw set-2 constants. If SE-Vulkan makes draw-index a default (it needs resident per-part commands and bindless voxel materials first), Anomaly should publish the object-addressing contract (block layout `VoxelIndexedObjects-1`, set 3 binding 128, `SV_InstanceID * 16`, a flat `SEVK_OBJECT` varying) as an opt-in for voxel owners, and move the velocity rows into the same indexed buffer.
+2. **DX11 has no equivalent.** D3D11 has no multi-draw indirect. Voxel owners keep one draw per cell there, and the contract must stay optional so DX11 owners remain valid.
+
+Proposed Anomaly work: once SE-Vulkan has a default-on voxel draw-index path, add an optional `VoxelIndexedObjects` capability to the voxel-owner contract. Anomaly would ship the adapter rewrite as a shared helper, not a pack copy, and add a `--voxel-owners-indexed` lane comparing exact pixels against the per-draw owner.
+
 ### Slice AI follow-up — one assembly per plugin; DX11 behind reflection (2026-12-12)
 
 Pulsar compiles one assembly per hub entry from `SourceDirectories` and ignores `.csproj` files, so the MSBuild-only `*.Dx11.dll` satellites never reached hub installs: DX11 users would have lost every Anomaly GPU feature and the packs' DX11 paths. Anomaly, SE-DLSS, SE-FRS, SE-FG, HdrRender, Prism.SSGI, and SE-RT are now each one assembly, built the same way by MSBuild and Pulsar. `Anomaly.xml` lists `ClientPlugin`.

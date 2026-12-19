@@ -2573,6 +2573,11 @@ blits).
 Still open on this contract:
 
 - voxel owners (not yet native geometry owners);
+- voxel draw-index (SE-Vulkan, opt-in, 2026-12-19): owned and velocity voxel pipelines keep
+  one draw per cell, because the indexed-object contract (set 3 binding 128,
+  `InstanceIndex * 16`) belongs to the host. Publish it as an optional owner capability once
+  the host makes the path default; DX11 has no multi-draw indirect, so it stays optional
+  (`Docs/Extensibility.md`, Slice AI 2026-12-19);
 - GPU OLD instanced/cube execution fixtures;
 - probe modes;
 - attachment fixtures on native-cell/GPU owners (they share the format helper).

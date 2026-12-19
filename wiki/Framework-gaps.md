@@ -2577,7 +2577,9 @@ Still open on this contract:
   one draw per cell, because the indexed-object contract (set 3 binding 128,
   `InstanceIndex * 16`) belongs to the host. Publish it as an optional owner capability once
   the host makes the path default; DX11 has no multi-draw indirect, so it stays optional
-  (`Docs/Extensibility.md`, Slice AI 2026-12-19);
+  (`Docs/Extensibility.md`, Slice AI 2026-12-19). The bindless form (`SE_VULKAN_VOXEL_BINDLESS`,
+  set 3 bindings 128-130, group slot in `firstInstance`) cuts about 0.28 ms of recording and falls
+  back to per-draw on any velocity frame, so a velocity voxel owner needs that capability too;
 - GPU OLD instanced/cube execution fixtures;
 - probe modes;
 - attachment fixtures on native-cell/GPU owners (they share the format helper).

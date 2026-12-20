@@ -1,3 +1,13 @@
+### Slice AI follow-up — variable-rate voxel shading on Vulkan; no owner opt-in yet (2026-12-20)
+
+SE-Vulkan added variable-rate shading for the voxel G-buffer (`VK_KHR_fragment_shading_rate`, attachment rate; off by default, `SE_VULKAN_SHADING_RATE=1` or unticking the plugin's "Full-rate terrain shading" turns it on; write-up in SE-Vulkan `Docs/Performance-2026-12-20-VariableRateShading.md`; on Pertam the voxel pass dropped 0.62 to 0.57 ms for a 0.025 ms rate pass). After the opaque scene is lit, one compute pass measures each 16x16 tile's largest neighbour luminance step against the tile mean and writes a rate image (1x1, 2x1, 1x2 or 2x2); the next frame's G-buffer pass attaches it. Only pipelines built for voxel G-buffer ids (20, 21 and their fade banks) carry the attachment combiner, so every other geometry stays at full rate.
+
+Gaps this leaves for Anomaly:
+
+1. **Pack voxel owners are coarsened without asking.** The host decides by pipeline id, so a pack that owns the voxel G-buffer stages (for example an `ANOMALY_VELOCITY` voxel owner, whose Target3 motion is then written once per 2x2 block) is shaded at the tile rate too. Proposed Anomaly work: a per-stage `ShadingRate` capability in the pack manifest (`Allow`, the default for voxel G-buffer owners; `FullRate` to opt out), carried to both hosts so a pack can keep full rate where its output needs per-pixel detail.
+2. **The rate image is host-private.** Lighting, HBAO, volumetric and cloud passes (Anomaly fullscreen stages) could reuse the same tile classification, but they are fullscreen draws in their own render passes. Proposed Anomaly work: publish the rate image (or the per-tile contrast) as a read-only shared product, so a fullscreen stage can opt in with its own pipeline state.
+3. **DX11 has no equivalent.** D3D11 has no shading-rate control (variable-rate shading needs D3D12 tier 2). The capability must stay optional and default to full rate on DX11.
+
 ### Slice AI follow-up — voxel draw-index on Vulkan; no voxel-owner contract yet (2026-12-19)
 
 SE-Vulkan prototyped batching voxel G-buffer draws (opt-in `SE_VULKAN_VOXEL_INDEXED=1`; write-up in SE-Vulkan `Docs/Performance-2026-12-18-VoxelDrawIndex.md`). The stock voxel pipelines (20, 21) get a host-built twin. Its `Object` block moves from `b2` to a `ByteAddressBuffer` at set 3, binding 128, read at `InstanceIndex * 16`, so consecutive cells of one material record as one `vkCmdDrawIndexedIndirect`. It is not a default: it halved one recording wait but cost more on the emission job, and the frame did not improve.

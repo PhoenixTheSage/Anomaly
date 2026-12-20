@@ -2580,6 +2580,9 @@ Still open on this contract:
   (`Docs/Extensibility.md`, Slice AI 2026-12-19). The bindless form (`SE_VULKAN_VOXEL_BINDLESS`,
   set 3 bindings 128-130, group slot in `firstInstance`) cuts about 0.28 ms of recording and falls
   back to per-draw on any velocity frame, so a velocity voxel owner needs that capability too;
+  resident voxel cascades (SE-Vulkan default, 2026-12-20) twin only the stock shadow pipelines
+  52/53, so a pack owning them keeps one cascade draw per cell; the owner capability should cover
+  the depth stages too;
 - GPU OLD instanced/cube execution fixtures;
 - probe modes;
 - attachment fixtures on native-cell/GPU owners (they share the format helper).

@@ -23,6 +23,18 @@ static class AnomalyCache
         "anomaly-owned-generations", "anomaly-shared-volume", "anomaly-pack-cache", "anomaly-pack-generations", "AnomalyPacks",
     };
 
+    /// <summary>
+    /// Folder names to try for a content hash, shortest first. Cached sources reach DXC through SE-Vulkan's staging
+    /// folder, and DXC cannot open paths of 258 characters or more on Windows, so a full 64-digit SHA-256 folder name
+    /// costs 48 characters of that budget. Callers check the folder's contents and use the full hash if the 16-digit
+    /// prefix is taken by other content.
+    /// </summary>
+    internal static string[] HashFolders(string hash) =>
+        hash.Length > 16 ? new[] { hash.Substring(0, 16), hash } : new[] { hash };
+
+    /// <summary>A short unique suffix for a temporary sibling folder.</summary>
+    internal static string TemporarySuffix() => Guid.NewGuid().ToString("N").Substring(0, 8);
+
     static readonly object Gate = new object();
     static readonly HashSet<string> Prepared = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     static string root;

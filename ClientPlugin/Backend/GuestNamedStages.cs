@@ -182,10 +182,20 @@ internal static class GuestNamedStages
     static string Relative(string root,string path)=>Path.GetFullPath(path).Substring(Path.GetFullPath(root).TrimEnd('\\','/').Length+1).Replace('\\','/');
     static string Materialize(string hash,SortedDictionary<string,byte[]> files)
     {
-        string cache=AnomalyCache.Folder("owned-generations"),root=Path.Combine(cache,hash);
+        string cache=AnomalyCache.Folder("owned-generations");string differs=null;
+        foreach(string name in AnomalyCache.HashFolders(hash))
+        {
+            string root=Path.Combine(cache,name);Write(cache,name,root,files);
+            differs=files.Keys.FirstOrDefault(key=>!File.ReadAllBytes(PackDefinition.ResolveFile(root,key)).SequenceEqual(files[key]));
+            if(differs==null)return root;
+        }
+        throw new InvalidDataException("Owned-stage source cache differs: "+differs);
+    }
+    static void Write(string cache,string name,string root,SortedDictionary<string,byte[]> files)
+    {
         if(!Directory.Exists(root))
         {
-            string temporary=Path.Combine(cache,hash+"."+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(temporary);
+            string temporary=Path.Combine(cache,name+"."+AnomalyCache.TemporarySuffix());Directory.CreateDirectory(temporary);
             try
             {
                 foreach(var file in files){string target=PackDefinition.ResolveFile(temporary,file.Key);Directory.CreateDirectory(Path.GetDirectoryName(target));File.WriteAllBytes(target,file.Value);}
@@ -193,8 +203,6 @@ internal static class GuestNamedStages
             }
             finally{if(Path.GetDirectoryName(Path.GetFullPath(temporary))==Path.GetFullPath(cache)&&Directory.Exists(temporary))Directory.Delete(temporary,true);}
         }
-        foreach(var file in files)if(!File.ReadAllBytes(PackDefinition.ResolveFile(root,file.Key)).SequenceEqual(file.Value))throw new InvalidDataException("Owned-stage source cache differs: "+file.Key);
-        return root;
     }
 }
 

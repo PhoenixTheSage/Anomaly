@@ -23,10 +23,18 @@ public sealed class PackDefinition
         string hash;
         using (var sha = System.Security.Cryptography.SHA256.Create())
         using (var stream = File.OpenRead(root)) hash = BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "").ToLowerInvariant();
-        string extract = Path.Combine(cacheRoot ?? AnomalyCache.Folder("pack-cache"), hash);
+        string cache = cacheRoot ?? AnomalyCache.Folder("pack-cache");
         lock (ExtractionGate)
         {
-            string complete = Path.Combine(extract, ".anomaly-extracted");
+            // The marker holds the full hash: a 16-digit folder held by another archive falls through to the full name.
+            string extract = null, complete = null;
+            foreach (string name in AnomalyCache.HashFolders(hash))
+            {
+                extract = Path.Combine(cache, name); complete = Path.Combine(extract, ".anomaly-extracted");
+                if (!File.Exists(complete) || File.ReadAllText(complete).Trim() == hash) break; // absent or interrupted: extract here
+            }
+            if (File.Exists(complete) && File.ReadAllText(complete).Trim() != hash)
+                throw new InvalidDataException("Pack archive cache is held by other content: " + extract);
             if (!File.Exists(complete))
             {
                 Directory.CreateDirectory(extract);

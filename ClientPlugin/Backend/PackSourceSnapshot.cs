@@ -76,10 +76,20 @@ public sealed class PackSourceSnapshot
             writer.Flush();using(var sha=SHA256.Create())Fingerprint=BitConverter.ToString(sha.ComputeHash(stream.ToArray())).Replace("-","").ToLowerInvariant();
         }
         string cache=Path.GetFullPath(cacheRoot??AnomalyCache.Folder("pack-generations"));Directory.CreateDirectory(cache);
-        Root=Path.Combine(cache,Fingerprint);
+        string differs=null;
+        foreach(string name in AnomalyCache.HashFolders(Fingerprint))
+        {
+            Root=Path.Combine(cache,name);Write(cache,name,sources);
+            differs=sources.Keys.FirstOrDefault(key=>!File.ReadAllBytes(PackDefinition.ResolveFile(Root,key)).SequenceEqual(sources[key]));
+            if(differs==null)return;
+        }
+        throw new InvalidDataException("Captured pack source cache differs from its registration snapshot: "+differs);
+    }
+    void Write(string cache,string name,SortedDictionary<string,byte[]> sources)
+    {
         if(!Directory.Exists(Root))
         {
-            string temporary=Path.Combine(cache,Fingerprint+"."+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(temporary);
+            string temporary=Path.Combine(cache,name+"."+AnomalyCache.TemporarySuffix());Directory.CreateDirectory(temporary);
             try
             {
                 foreach(var file in sources){string target=PackDefinition.ResolveFile(temporary,file.Key);Directory.CreateDirectory(Path.GetDirectoryName(target));File.WriteAllBytes(target,file.Value);}
@@ -87,9 +97,6 @@ public sealed class PackSourceSnapshot
             }
             finally{if(Path.GetDirectoryName(Path.GetFullPath(temporary))==cache && Directory.Exists(temporary))Directory.Delete(temporary,true);}
         }
-        foreach(var file in sources)
-            if(!File.ReadAllBytes(PackDefinition.ResolveFile(Root,file.Key)).SequenceEqual(file.Value))
-                throw new InvalidDataException("Captured pack source cache differs from its registration snapshot: "+file.Key);
     }
     public static PackSourceSnapshot Capture(string root,string id,string cacheRoot=null)=>new PackSourceSnapshot(root,id,cacheRoot);
 

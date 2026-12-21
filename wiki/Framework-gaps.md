@@ -2583,7 +2583,7 @@ Still open on this contract:
   resident voxel cascades (SE-Vulkan default, 2026-12-20) twin only the stock shadow pipelines
   52/53, so a pack owning them keeps one cascade draw per cell; the owner capability should cover
   the depth stages too;
-- variable-rate voxel shading (SE-Vulkan, opt-in, 2026-12-20): the host applies its tile rate image
+- variable-rate voxel shading (SE-Vulkan, on by default since 2026-12-20): the host applies its tile rate image
   to every pipeline built for voxel G-buffer ids, pack owners included, with no way to opt out;
   add a per-stage `ShadingRate` manifest capability (and a shared read of the rate image for
   fullscreen stages). DX11 has no shading-rate control, so it stays full rate there

@@ -2,6 +2,13 @@
 
 Anomaly uses semantic versioning. The project began at `1.0.0`; the lineage below is reconstructed from repository history so the current version reflects shipped capability rather than the inherited SE-DLSS version.
 
+## 1.20.0 — 2026-12-21
+
+- Add `TemporalCut`, the one camera-cut rule for temporal history on both renderers: a jump over 40 m, a turn past forward dot 0.82, a vertical FOV change over 0.04 rad, or a new render size. DX11 `CameraVelocityPass` uses it (it only tested an 80 m jump before; `CameraCutMeters` is now 40), and SE-Vulkan applies the same values to the guest frame.
+- Vulkan: `WasUpscaleNotified` / `HasUpscaledColor` follow the renderer per frame (SE-Vulkan guest frame service bit 128) instead of a flag that never cleared, so a failed evaluate no longer reads as upscaled. Older renderers keep the old behavior.
+- Vulkan: `OwnedPassRegistry.RegisterUpscaleEvaluator` / `UnregisterUpscaleEvaluator` / `UpscaleEvaluatorsSupported` let an upscaler pack other than DLSS record its SDK evaluate in the renderer's command buffer while it holds the upscale claim. DX11 returns false; DX11 upscalers keep evaluating themselves.
+- Docs: `Vulkan.md` no longer says vendor SDK calls stay in the plugins on Vulkan; DLSS and FSR run inside SE-Vulkan there.
+
 ## 1.19.1 — 2026-12-13
 
 - Keep generated shader sources, compiled SPIR-V, pack extraction and source generations under `<UserDataPath>/Anomaly/Cache` (new `AnomalyCache`) instead of fixed folders in the system temp directory. On Linux `/tmp` is shared, so a pre-created folder could plant symlinks or SPIR-V cache hits. Fingerprinted generation folders older than 14 days are pruned on first use each session, and on Windows the legacy `%TEMP%\anomaly-*` and `AnomalyPacks` folders are removed. The first Vulkan launch after updating recompiles guest shaders once.

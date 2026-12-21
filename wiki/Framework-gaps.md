@@ -2739,3 +2739,11 @@ efficiency remain open. Exact run/artifact evidence is in SE-Vulkan's
 These contracts are recorded in Docs/Extensibility.md, Slice AI. Preserve the
 existing Anomaly host/guest boundary and frame ownership while measuring active
 tracked generations as well as the tracking-off renderer.
+
+### Wave and 16-bit shader capabilities (2026-12-21)
+
+SE-Vulkan's own compute passes can use subgroup operations and 16-bit floats when the device allows
+(opt-in, `SE_VULKAN_WAVE_COMPUTE=1`). Pack shaders get no signal: there is no
+`ANOMALY_WAVE_OPS` or `ANOMALY_FP16` define, and no manifest flag to request full subgroups for a
+compute stage. DX11 (shader model 5) has no wave intrinsics, so both defines would stay undefined
+there and packs keep groupshared fallbacks (`Docs/Extensibility.md`, Slice AI 2026-12-21).

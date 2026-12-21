@@ -28,10 +28,10 @@ namespace ClientPlugin.ShaderFramework;
 /// </summary>
 public static class CameraVelocityPass
 {
-    public const float CameraCutMeters = 80f;
+    /// <summary>Distance part of the shared <see cref="TemporalCut"/> rule (was 80 m before TemporalCut v1).</summary>
+    public const float CameraCutMeters = (float)TemporalCut.DistanceMetres;
 
     static readonly object Gate = new();
-    static readonly float CutDistanceSq = CameraCutMeters * CameraCutMeters;
     const int ConstantBufferBytes = 256;
     const string VsFile = "Fullscreen.hlsl";
     const string PsFile = "CameraVelocity.hlsl";
@@ -53,7 +53,7 @@ public static class CameraVelocityPass
             return false;
 
         unjittered = UnjitteredViewProjection(env);
-        var cut = hasPrev && Vector3D.DistanceSquared(env.CameraPosition, prevCameraPos) > CutDistanceSq;
+        var cut = hasPrev && IsCut(env);
         historyValid = hasPrev && !cut && !justResized;
         prev = historyValid ? prevViewProj : unjittered;
         return true;
@@ -72,6 +72,8 @@ public static class CameraVelocityPass
             return;
         prevViewProj = UnjitteredViewProjection(env);
         prevCameraPos = env.CameraPosition;
+        prevForward = env.ViewAt0.Forward;
+        prevFovV = env.FovV;
         hasPrev = true;
         justResized = false;
     }
@@ -88,7 +90,13 @@ public static class CameraVelocityPass
     static bool justResized;
     static Matrix prevViewProj;
     static Vector3D prevCameraPos;
+    static Vector3 prevForward;
+    static float prevFovV;
     static bool loggedError;
+
+    // Shared cut rule; resize is handled separately through justResized.
+    static bool IsCut(MyEnvironmentMatrices env) =>
+        TemporalCut.IsCut(prevCameraPos, env.CameraPosition, prevForward, env.ViewAt0.Forward, prevFovV, env.FovV, false);
 
     [StructLayout(LayoutKind.Sequential, Size = ConstantBufferBytes)]
     struct Constants
@@ -202,7 +210,7 @@ public static class CameraVelocityPass
             return false;
 
         var unjittered = UnjitteredViewProjection(env);
-        var cut = hasPrev && Vector3D.DistanceSquared(env.CameraPosition, prevCameraPos) > CutDistanceSq;
+        var cut = hasPrev && IsCut(env);
         var historyValid = hasPrev && !cut && !justResized;
         var prev = historyValid ? prevViewProj : unjittered;
 
@@ -258,6 +266,8 @@ public static class CameraVelocityPass
 
         prevViewProj = unjittered;
         prevCameraPos = env.CameraPosition;
+        prevForward = env.ViewAt0.Forward;
+        prevFovV = env.FovV;
         hasPrev = true;
         justResized = false;
         LastError = null;

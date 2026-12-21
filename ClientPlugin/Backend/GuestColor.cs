@@ -27,10 +27,10 @@ static class GuestColor
     static readonly Dictionary<string,Payload> dataPayloads=new Dictionary<string,Payload>();
     static readonly Dictionary<string,Payload> artPayloads=new Dictionary<string,Payload>();
 
-    internal static void ResetDevice(){Celestial.Data.Clear();Celestial.Art.Clear();notified=false;}
+    internal static void ResetDevice(){Celestial.Data.Clear();Celestial.Art.Clear();notified=false;reportsProbed=false;}
     internal static void RestoreDevice()
     {
-        Celestial.Data.Clear();Celestial.Art.Clear();notified=false;
+        Celestial.Data.Clear();Celestial.Art.Clear();notified=false;reportsProbed=false;
         foreach(var pair in dataPayloads)Celestial.Data[pair.Key]=pair.Value.Upload();
         foreach(var pair in artPayloads)Celestial.Art[pair.Key]=pair.Value.Upload();
         GuestBridgeClient.SetUpscaleOwner(upscaleId);
@@ -39,7 +39,34 @@ static class GuestColor
     public static bool Open => RendererRoute.UseGuestImages;
     public static string UpscaleId => upscaleId ?? "";
     public static bool HasUpscale => !string.IsNullOrEmpty(upscaleId);
-    public static bool Notified => notified;
+    /// <summary>
+    /// True when the upscale owner wrote <c>upscaledColor</c> in the last recorded frame. Renderers with upscaler services
+    /// report it per frame (guest frame service bit 128), so a failed evaluate reads false; older renderers keep the
+    /// sticky flag <see cref="Notify"/> sets.
+    /// </summary>
+    public static bool Notified => ReportsUpscale ? HasUpscale && GuestFrame.Open && (GuestFrame.U32(ServiceFlagsOffset) & UpscaleWritten) != 0 : notified;
+    const int ServiceFlagsOffset = 340;
+    const uint UpscaleWritten = 128;
+    static bool reportsUpscale, reportsProbed;
+    /// <summary>The renderer reports per-frame upscale completion and takes pack-owned upscalers.</summary>
+    internal static bool ReportsUpscale
+    {
+        get
+        {
+            if (!reportsProbed) { reportsUpscale = GuestBridgeClient.UpscalerServices; reportsProbed = true; }
+            return reportsUpscale;
+        }
+    }
+
+    /// <summary>
+    /// Registers (callback non-zero) or removes a native upscale callback for an owner id. The callback runs on the
+    /// renderer's recording thread while that owner holds the claim; see SE-Vulkan <c>sevk_register_upscaler</c>.
+    /// </summary>
+    internal static bool RegisterEvaluator(string id, System.IntPtr callback, System.IntPtr user, float renderFraction)
+    {
+        if (string.IsNullOrEmpty(id) || !ReportsUpscale) return false;
+        return GuestBridgeClient.RegisterUpscaler(id, callback, user, renderFraction);
+    }
     /// <summary>True while a Display-policy AfterUpscale program is registered and enabled, as DX11 derives the tenant.</summary>
     public static bool HasDisplay => displayTenant;
     static bool displayTenant;
@@ -64,7 +91,7 @@ static class GuestColor
 
     public static string ColorStatus =>
         "upscale=" + (HasUpscale ? upscaleId : "bilinear") +
-        " upscaledColor=renderer display=renderer dest=" + (notified ? upscaleId : "bilinear");
+        " upscaledColor=renderer display=renderer dest=" + (Notified ? upscaleId : "bilinear");
 
     public static bool Claim(string id)
     {
@@ -88,6 +115,7 @@ static class GuestColor
         }
     }
 
+    /// <summary>Legacy completion signal; ignored for status when the renderer reports completion itself.</summary>
     public static void Notify() => notified = HasUpscale;
 
     public static void SetGlare(string id, bool enabled)

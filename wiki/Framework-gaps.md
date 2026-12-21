@@ -2740,6 +2740,15 @@ These contracts are recorded in Docs/Extensibility.md, Slice AI. Preserve the
 existing Anomaly host/guest boundary and frame ownership while measuring active
 tracked generations as well as the tracking-off renderer.
 
+### Temporal history and upscaler handoff on Vulkan (2026-12-21, implemented)
+
+Closed by host contracts (`Docs/Extensibility.md`, Slice AI 2026-12-21, temporal history and upscaler handoff):
+camera cuts now end history on both renderers through the shared `TemporalCut` rule (40 m jump, turn past
+dot 0.82, FOV change over 0.04 rad, new render size; SE-Vulkan applies it to `history_valid`); Vulkan upscale
+completion follows the renderer per frame (guest frame service bit 128) instead of a sticky flag; and
+`OwnedPassRegistry.RegisterUpscaleEvaluator` gives a non-DLSS upscaler pack a native evaluate callback on
+Vulkan. Open: no pack uses the callback yet (a GPU fixture lane covers the contract), and in-game cut acceptance is pending.
+
 ### Wave and 16-bit shader capabilities (2026-12-21)
 
 SE-Vulkan's own compute passes can use subgroup operations and 16-bit floats when the device allows

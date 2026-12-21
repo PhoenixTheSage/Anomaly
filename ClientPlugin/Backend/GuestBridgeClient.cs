@@ -636,6 +636,12 @@ static class GuestBridgeClient
         Call("Submit", mark, compose, width, height, pipeline, storage, uniforms, sampled, flags);
 
     public static void SetUpscaleOwner(string id) => Call("SetUpscaleOwner", id ?? "");
+    static PropertyInfo upscalerServicesProperty;
+    /// <summary>The renderer takes pack-owned upscalers and reports upscale completion in guest frame service bit 128.</summary>
+    internal static bool UpscalerServices => BridgeProperty(ref upscalerServicesProperty, "UpscalerServices")?.GetValue(null) is true;
+    /// <summary>Registers a native SevkUpscaleCallback for an upscale owner; callback zero removes it.</summary>
+    internal static bool RegisterUpscaler(string id, IntPtr callback, IntPtr user, float renderFraction) =>
+        UpscalerServices && Call("RegisterUpscaler", id, callback, user, renderFraction) is true;
     internal static float[] TonemapValues() => Call("TonemapValues") as float[];
     internal static object[] CaptureRayScene() => Call("CaptureRayScene") as object[];
     internal static object TenantSession() => Call("TenantSession");

@@ -215,6 +215,33 @@ public static class OwnedPassRegistry
             return;
         Device("Unregister", id);
     }
+    /// <summary>
+    /// Upscale-slot contract, Vulkan half. Registers a native <c>SevkUpscaleCallback</c> (SE-Vulkan
+    /// <c>se_vulkan.h</c>) for an upscale owner id; the renderer calls it on its recording thread, between
+    /// AfterTonemap and AfterUpscale, while <paramref name="id"/> holds <see cref="ClaimUpscale"/>. It gets the command
+    /// buffer, device handles and the color/depth/motion/reactive/output images, jitter and reset, and records the vendor
+    /// SDK's evaluate. Keep the delegate behind <paramref name="callback"/> alive until <see cref="UnregisterUpscaleEvaluator"/>.
+    /// <paramref name="renderFraction"/> 0 keeps DRS, otherwise [0.25,1]. Returns false on DX11, where an upscaler
+    /// evaluates its own SDK and calls <see cref="NotifyUpscaleComplete(object, object)"/>, and on renderers without the service.
+    /// </summary>
+    public static bool RegisterUpscaleEvaluator(string id, IntPtr callback, IntPtr user, float renderFraction)
+    {
+        if (RendererRoute.UseDx11Device || callback == IntPtr.Zero) return false;
+        return GuestColor.RegisterEvaluator(id, callback, user, renderFraction);
+    }
+
+    public static void UnregisterUpscaleEvaluator(string id)
+    {
+        if (!RendererRoute.UseDx11Device) GuestColor.RegisterEvaluator(id, IntPtr.Zero, IntPtr.Zero, 0f);
+    }
+
+    /// <summary>True when <see cref="RegisterUpscaleEvaluator"/> can succeed on the active renderer.</summary>
+    public static bool UpscaleEvaluatorsSupported => !RendererRoute.UseDx11Device && GuestColor.ReportsUpscale;
+
+    /// <summary>
+    /// DX11: publishes this frame's upscale dest. Vulkan renderers with upscaler services report completion per frame
+    /// themselves (<see cref="WasUpscaleNotified"/> follows the renderer), so the call is only a legacy signal there.
+    /// </summary>
     public static void NotifyUpscaleComplete()
     {
         if (GuestColor.Open) { GuestColor.Notify(); return; }
